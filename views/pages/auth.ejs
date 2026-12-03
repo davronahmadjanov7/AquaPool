@@ -1,0 +1,17 @@
+<section class="wrap section">
+  <div class="auth-layout">
+    <div class="panel auth-layout__form">
+      <div class="page-heading"><h1><%= title %></h1><p><%= isRegister?'Сохраняйте записи и управляйте посещениями в личном кабинете.':'Откройте свои бронирования или продолжите запись.' %></p></div>
+      <form class="editor-form" method="post" action="<%= isRegister?'/register':'/login' %>">
+        <input type="hidden" name="next" value="<%= nextPath %>">
+        <% if (isRegister) { %><label>Ваше имя<input name="name" autocomplete="name" value="<%= name %>" maxlength="80" required></label><label>Ваш адрес<input name="address" autocomplete="street-address" value="<%= address %>" minlength="5" maxlength="180" placeholder="Улица, дом" required></label><% } %>
+        <label>Email<input name="email" type="email" autocomplete="email" value="<%= email %>" maxlength="254" required></label>
+        <label>Пароль<input name="password" type="password" autocomplete="<%= isRegister?'new-password':'current-password' %>" <%= isRegister?'minlength="8"':'' %> maxlength="128" required></label>
+        <% if (formError) { %><p class="form__error" role="alert"><%= formError %></p><% } %>
+        <button class="button button--primary" type="submit"><%= isRegister?'Зарегистрироваться':'Войти' %></button>
+      </form>
+      <a class="back-link" href="<%= (isRegister?'/login':'/register')+'?next='+encodeURIComponent(nextPath) %>"><%= isRegister?'Уже есть аккаунт? Войти':'Создать аккаунт' %></a>
+    </div>
+    <img src="/pool.jpg" alt="" width="750" height="440" class="auth-layout__image">
+  </div>
+</section>

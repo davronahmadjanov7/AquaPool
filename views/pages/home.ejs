@@ -1,0 +1,15 @@
+<section class="hero home-hero">
+  <div class="wrap hero__inner">
+    <div class="hero__copy">
+      <h1>Плавание <em>в&nbsp;Алматы</em></h1>
+      <p>Утренний заплыв до работы, первый урок с тренером или выходные в воде. Выберите бассейн в удобном районе Алматы и запланируйте визит.</p>
+      <div class="home-hero__actions"><a href="/book" class="button button--primary hero__action">Найти сеанс</a><a href="/pools" class="button home-hero__secondary">Бассейны Алматы</a></div>
+    </div>
+  </div>
+</section>
+<section class="wrap section home-intro">
+  <div><div class="eyebrow">AQUAPOOL В АЛМАТЫ</div><h2>Выбор бассейна и запись</h2></div>
+  <div><p>Начните с удобного района. AquaPool показывает адрес бассейна, стоимость и доступные места до записи. После подтверждения вся информация о визите сохранится в личном кабинете.</p>
+    <dl class="home-intro__facts"><div><dt>Площадки</dt><dd><%= poolCount %></dd></div><div><dt>Варианты занятий</dt><dd><%= serviceCount %></dd></div><% if (minDuration !== null) { %><div><dt>Длительность</dt><dd>от <%= minDuration %> мин</dd></div><% } %></dl>
+  </div>
+</section>

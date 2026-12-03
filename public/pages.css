@@ -1,0 +1,53 @@
+/* Shared presentation for AquaPool's public and signed-in pages. */
+.site-header nav a[aria-current=page]{color:var(--blue);text-decoration:underline;text-underline-offset:7px}
+.site-header__inner #account{gap:6px;white-space:nowrap}
+.page-heading{margin-bottom:24px}
+.page-heading h1,.account h1{font-size:clamp(30px,5vw,54px);margin:0 0 10px}
+.page-heading h2{margin-top:0}
+.page-heading p{color:var(--muted);max-width:64ch}
+.page-heading.section__heading{align-items:start;flex-wrap:wrap}
+.home-visit{background:#eaf3fb}
+.catalog-filter{display:grid;gap:12px;margin-bottom:20px;align-items:end}
+.service-card{display:flex;flex-direction:column}
+.service-card>a{display:block}
+.service-card h2{font-size:21px;margin:0}
+.service-card h2 a:hover,.records__item h3 a:hover{color:var(--blue);text-decoration:underline}
+.service-card__body{flex:1;grid-template-rows:auto auto 1fr auto}
+.offer,.auth-layout{display:grid;align-items:center;gap:24px}
+.offer__image,.auth-layout__image{width:100%;height:auto;aspect-ratio:1.65;object-fit:cover;border-radius:18px}
+.offer__facts{display:grid;gap:10px;margin:0 0 22px;grid-template-columns:repeat(auto-fit,minmax(126px,1fr))}
+.offer__facts div{padding:13px;background:#ecf4fb;border-radius:11px}
+.offer__facts dt{font-size:14px;color:var(--muted)}
+.offer__facts dd{margin:2px 0 0;font-size:18px;font-weight:800}
+.auth-layout{max-width:860px;margin-inline:auto}
+.auth-layout__form{width:100%}
+.auth-layout__form .back-link{margin:16px 0 0}
+.auth-layout__image{display:none}
+.back-link{display:inline-block;margin-bottom:17px;color:var(--deep);font-weight:800;text-decoration:underline;text-underline-offset:3px}
+.ticket{max-width:740px}
+.ticket__content .page-heading{margin-top:14px}
+.ticket__content .account__actions{margin-top:15px}
+.booking__calendar h2,.booking-summary h2{font-size:18px;margin:0}
+.booking-summary h2{margin-bottom:14px}
+.visit-list h2,.visit-faq h2{font-size:25px}
+.visit-list ul{padding-left:22px;margin:9px 0}
+.visit-list li+li{margin-top:4px}
+.visit-faq{max-width:800px;margin-block:30px}
+.visit-faq details{margin-top:10px}
+.visit-faq summary{cursor:pointer;font-weight:800}
+.visit-faq details p{margin-top:10px;color:var(--muted)}
+.visit-faq details a{color:var(--deep);text-decoration:underline}
+.tabs a{border:1px solid var(--edge);background:#fff;color:#38516d;border-radius:10px;padding:9px 13px;font-size:14px;font-weight:800;min-height:42px}
+.tabs a:hover,.tabs a[aria-current=page]{border-color:#a6d3fa;color:#005fae;background:#eaf5ff}
+.records__actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.admin__filters.panel{justify-content:start}
+.admin__filters.panel label{flex:1 1 200px}
+@media(min-width:640px){
+  .catalog-filter{grid-template-columns:minmax(170px,1fr) minmax(150px,240px) auto auto}
+  .offer,.auth-layout{grid-template-columns:1fr 1fr}
+  .auth-layout__image{display:block;align-self:stretch;aspect-ratio:auto;height:100%;min-height:360px}
+}
+@media(max-width:390px){
+  .site-header__inner #account{font-size:13px;padding-inline:10px}
+  .ticket__content h1{overflow-wrap:anywhere}
+}

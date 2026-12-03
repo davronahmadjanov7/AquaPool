@@ -1,0 +1,18 @@
+<section class="wrap section" id="schedule">
+        <div class="section__heading page-heading"><div><h1>Расписание бассейнов</h1><p>Выберите бассейн, занятие и время посещения.</p></div><span class="schedule__timezone" id="local-time">Алматы · UTC+5</span></div>
+        <div class="booking">
+          <div class="panel booking__calendar">
+            <label class="booking__location">Бассейн<select id="pool-picker"></select></label>
+            <div id="service-tabs" class="tabs" aria-label="Услуги"></div>
+            <div class="calendar__heading"><h2 id="month-label">Дата посещения</h2><div class="calendar__controls"><button class="button-square" id="prev" type="button" aria-label="Предыдущая неделя">‹</button><button class="button-square" id="next" type="button" aria-label="Следующая неделя">›</button></div></div>
+            <div id="dates" class="calendar__days" aria-label="Дата посещения"></div>
+            <div class="schedule__heading"><h2>Время сеанса</h2><div class="schedule__legend"><span><i></i> Есть места</span><span><i></i> Занято</span><span><i></i> Недоступно</span></div></div>
+            <div id="slots" class="schedule__times" aria-live="polite"><p>Загружаем расписание…</p></div>
+          </div>
+          <aside class="panel booking-summary" aria-label="Ваше бронирование">
+            <div class="booking-summary__icon" id="summary-icon"></div>
+            <h2>Ваше бронирование</h2>
+            <div id="summary"></div>
+          </aside>
+        </div>
+      </section>

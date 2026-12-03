@@ -1,0 +1,12 @@
+<section class="wrap section">
+  <div class="page-heading"><h1>Занятия в бассейнах Алматы</h1><p>Сравните форматы, стоимость и длительность сеансов.</p></div>
+  <form class="panel catalog-filter" method="get" action="/services">
+    <label>Поиск услуги<input type="search" name="q" value="<%= q %>" maxlength="100" placeholder="Например, плавание"></label>
+    <label>Бассейн<select name="pool"><option value="">Все бассейны</option><% for (const item of pools) { %><option value="<%= item.id %>" <%= pool?.id===item.id?'selected':'' %>><%= item.name %></option><% } %></select></label>
+    <label>Сортировка<select name="sort"><option value="">По умолчанию</option><option value="price" <%= sort==='price'?'selected':'' %>>Сначала дешевле</option><option value="duration" <%= sort==='duration'?'selected':'' %>>Сначала короче</option></select></label>
+    <button class="button button--primary" type="submit">Показать</button>
+    <% if (q || sort || pool) { %><a class="button button--outline" href="/services">Сбросить</a><% } %>
+  </form>
+  <% if (services.length) { %><%- include('../partials/cards') %>
+  <% } else { %><div class="panel muted"><%= q?'По вашему запросу ничего не найдено.':'Сейчас нет доступных услуг.' %></div><% } %>
+</section>

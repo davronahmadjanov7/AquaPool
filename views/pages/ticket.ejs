@@ -1,0 +1,14 @@
+<section class="wrap section ticket" id="ticket">
+  <a class="back-link" href="<%= upcoming?'/account':'/account/history' %>">Мои бронирования</a>
+  <div class="panel ticket__content">
+    <span class="status <%= record.status==='cancelled'?'status--cancelled':upcoming?'':'status--past' %>"><%= record.status==='cancelled'?'Отменено':upcoming?'Подтверждено':'Время сеанса прошло' %></span>
+    <div class="page-heading"><h1><%= title %></h1><p><%= record.service %></p></div>
+    <% if (record.pool_name) { %><p class="location-note"><strong><%= record.pool_name %></strong><br><%= record.pool_address %></p><% } %>
+    <% if (demo && record.pool_name) { %><p class="muted">Демонстрационное бронирование.</p><% } %>
+    <dl class="offer__facts"><div><dt>Время посещения</dt><dd><%= formatVisit(record.start) %></dd></div><div><dt>Посетителей</dt><dd><%= record.quantity %></dd></div><div><dt>Стоимость</dt><dd><%= money(record.total) %></dd></div></dl>
+    <% if (upcoming) { %><p class="muted">Покажите номер бронирования при посещении.</p><% } %>
+    <div class="account__actions"><a href="/visit" class="button button--outline">Подготовиться к визиту</a>
+      <% if (upcoming) { %><button type="button" class="button button--danger" data-cancel="<%= record.id %>">Отменить запись</button><% } %>
+    </div>
+  </div>
+</section>

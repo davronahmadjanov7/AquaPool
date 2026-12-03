@@ -1,0 +1,13 @@
+<section class="wrap section">
+  <a class="back-link" href="/services">Все услуги</a>
+  <div class="offer">
+    <div>
+      <div class="page-heading"><h1><%= service.name %></h1><p><%= service.description %></p></div>
+      <% if (service.pool_name) { %><p class="location-note"><strong><%= service.pool_name %></strong> · <%= service.district %><br><%= service.pool_address %></p><% } %>
+      <% if (demo) { %><p class="muted">Цена и сеансы демонстрационные.</p><% } %>
+      <dl class="offer__facts"><div><dt>Цена за посетителя</dt><dd><%= money(service.price) %></dd></div><div><dt>Длительность</dt><dd><%= service.duration %> мин</dd></div></dl>
+      <div class="account__actions"><a class="button button--primary" href="/book?service=<%= service.id %>">Выбрать сеанс</a><a class="button button--outline" href="/visit">Что взять с собой</a></div>
+    </div>
+    <img class="offer__image" src="/<%= service.image %>.jpg" alt="" width="750" height="440">
+  </div>
+</section>

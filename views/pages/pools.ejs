@@ -1,0 +1,11 @@
+<section class="wrap section">
+  <div class="page-heading"><div class="eyebrow">АЛМАТЫ</div><h1>Бассейны города</h1><p>Выберите район и откройте занятия на площадке.</p></div>
+  <div class="catalog__cards">
+    <% for (const pool of pools) { %><article class="panel location-card">
+      <span class="eyebrow"><%= pool.district %></span><h2><%= pool.name %></h2>
+      <p class="muted"><%= pool.address %></p>
+      <div class="account__actions"><a class="button button--primary" href="/services?pool=<%= pool.id %>">Посмотреть занятия</a></div>
+    </article><% } %>
+    <% if (!pools.length) { %><p class="muted">Площадки пока не добавлены.</p><% } %>
+  </div>
+</section>

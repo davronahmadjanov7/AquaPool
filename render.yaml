@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: aquapool-web
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: aquapool-db
+          property: connectionString
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: AQUAPOOL_TRUST_PROXY
+        value: "1"
+      - key: AQUAPOOL_ADMIN_EMAIL
+        sync: false
+      - key: AQUAPOOL_ADMIN_PASSWORD
+        sync: false
+databases:
+  - name: aquapool-db
+    plan: free
+    ipAllowList: []

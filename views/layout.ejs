@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="AquaPool — услуги бассейна, расписание и онлайн-бронирование.">
+  <meta name="theme-color" content="#f5f8fc">
+  <title><%= title %> | AquaPool</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/pages.css">
+  <link rel="stylesheet" href="/almaty.css">
+  <% if (['book','workspace','ticket'].includes(page)) { %><script type="module" src="/app.js"></script><% } %>
+  <% if (page === 'visit') { %><script type="module" src="/visit-weather.js"></script><% } %>
+  <% if (page === 'home') { %><script type="module" src="/legacy-links.js"></script><% } %>
+</head>
+<body>
+  <a class="skip-link" href="#main">К содержанию</a>
+  <header class="site-header">
+    <div class="wrap site-header__inner">
+      <a class="brand" href="/" aria-label="AquaPool — главная"><img src="/favicon.svg" alt="" width="37" height="37">Aqua<span>Pool</span></a>
+      <nav aria-label="Главная навигация">
+        <% for (const [url,label] of [['/pools','Бассейны'],['/services','Услуги'],['/book','Расписание'],['/visit','Посещение']]) { %>
+          <a href="<%= url %>" <% if (path === url || path.startsWith(url+'/')) { %>aria-current="page"<% } %>><%= label %></a>
+        <% } %>
+      </nav>
+      <a id="account" class="button button--outline" href="<%= user?'/account':'/login' %>"><%= user?'Личный кабинет':'Войти' %></a>
+    </div>
+  </header>
+  <main id="main"><%- include('pages/'+page) %></main>
+  <footer><div class="wrap"><a class="brand" href="/"><img src="/favicon.svg" alt="" width="35" height="35">Aqua<span>Pool</span></a><span>Алматы, Казахстан</span><a href="/visit">Как подготовиться к визиту</a></div></footer>
+  <dialog id="dialog" aria-labelledby="dialog-title"><div class="dialog__heading"><h2 id="dialog-title"></h2><button class="button-square" id="close-dialog" aria-label="Закрыть">×</button></div><div id="dialog-body"></div></dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>
