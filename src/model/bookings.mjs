@@ -10,6 +10,9 @@ export async function create(db,userId,{slotId,quantity,price}) {
     const service = session && await tx.one('SELECT * FROM services WHERE id=$1 AND active FOR SHARE',session.service_id);
     const slot = service && await tx.one('SELECT * FROM slots WHERE id=$1 AND service_id=$2 AND active FOR UPDATE',slotId,service.id);
     if (!slot || Date.parse(slot.start+'Z')<=Date.now()) throw problem(409,'Сеанс больше недоступен.');
+    if (await tx.one("SELECT 1 FROM bookings WHERE slot_id=$1 AND user_id=$2 AND status='confirmed' LIMIT 1",slotId,userId)) {
+      throw problem(409,'У вас уже есть запись на этот сеанс.');
+    }
     const {reserved} = await tx.one(`SELECT ${booked} AS reserved FROM slots WHERE id=$1`,slotId);
     if (reserved+quantity>slot.capacity) throw problem(409,'Мест не хватает. Выберите другое время или уменьшите число посетителей.');
     if (price!==service.price) throw problem(409,'Цена изменилась. Проверьте новую стоимость и подтвердите запись.');

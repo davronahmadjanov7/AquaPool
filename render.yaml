@@ -13,10 +13,16 @@ services:
           property: connectionString
       - key: NODE_ENV
         value: production
+      - key: NODE_VERSION
+        value: "24.x"
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
       - key: HOST
         value: 0.0.0.0
       - key: AQUAPOOL_TRUST_PROXY
         value: "1"
+      - key: AQUAPOOL_SEED_DEMO
+        value: "false"
       - key: AQUAPOOL_ADMIN_EMAIL
         sync: false
       - key: AQUAPOOL_ADMIN_PASSWORD
@@ -24,4 +30,5 @@ services:
 databases:
   - name: aquapool-db
     plan: free
+    postgresMajorVersion: "18"
     ipAllowList: []

@@ -3,6 +3,17 @@ import {spawn} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {createInterface} from 'node:readline';
 
+const widths=[320,390,810,1440];
+async function checkLayout(page,screen,screenshots=false) {
+  const previous=page.viewportSize();
+  for (const width of widths) {
+    await page.setViewportSize({width,height:previous.height});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,`${screen} fits ${width} px`);
+    if (screenshots && [390,1440].includes(width)) await page.screenshot({path:`test-results/${screen}-${width}.png`,fullPage:true});
+  }
+  await page.setViewportSize(previous);
+}
+
 const server=spawn(process.execPath,['server.mjs'],{env:{...process.env,NODE_ENV:'test',HOST:'127.0.0.1',PORT:'0',DATABASE_URL:'',AQUAPOOL_DB:':memory:',AQUAPOOL_LOG:'false',AQUAPOOL_SEED_DEMO:'true',AQUAPOOL_ORIGIN:'',AQUAPOOL_ADMIN_EMAIL:'admin@example.test',AQUAPOOL_ADMIN_PASSWORD:'test-admin-password'},stdio:['ignore','pipe','inherit']});
 const output=createInterface({input:server.stdout});
 try {
@@ -14,6 +25,7 @@ try {
   assert.ok(base,'Server failed to start');
   const today=(await (await fetch(base+'/api/me')).json()).today;
   const day=new Date(Date.parse(today)+86400000).toISOString().slice(0,10);
+  const calendarDay=new Date(Date.parse(today)+12*86400000).toISOString().slice(0,10);
   const configs=[['Chromium',chromium,process.env.BROWSER_CHANNEL?{channel:process.env.BROWSER_CHANNEL}:{}],['Firefox',firefox,{}],['WebKit',webkit,{}]];
   for (const [name,engine,options] of configs) {
     const browser=await engine.launch(options);
@@ -21,23 +33,32 @@ try {
       const page=await browser.newPage({viewport:{width:1440,height:1000}});
       const errors=[];
       page.on('pageerror',error=>errors.push(error.message));
+      await page.emulateMedia({reducedMotion:'reduce'});
       await page.goto(base);
       await page.getByRole('heading',{level:1,name:'Плавание в Алматы'}).waitFor();
-      if (name==='Chromium') {
-        for (const width of [390,1440]) {
-          await page.setViewportSize({width,height:900});
-          assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
-          await page.screenshot({path:'test-results/almaty-home-'+width+'.png',fullPage:true});
-        }
-      }
+      await page.keyboard.press('Tab');
+      const skipLink=page.getByRole('link',{name:'К содержанию'});
+      const focus=await skipLink.evaluate(link=>({
+        focused:link.matches(':focus-visible'),
+        top:link.getBoundingClientRect().top,
+        style:getComputedStyle(link).outlineStyle,
+        width:parseFloat(getComputedStyle(link).outlineWidth)
+      }));
+      assert.ok(focus.focused && focus.top>=0 && focus.style!=='none' && focus.width>=2,'Keyboard users can see the focused skip link');
+      assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).scrollBehavior),'auto');
+      await page.keyboard.press('Enter');
+      assert.equal(new URL(page.url()).hash,'#main');
+      await checkLayout(page,'almaty-home',name==='Chromium');
       await page.getByRole('link',{name:'Бассейны Алматы'}).click();
       await page.waitForURL('**/pools');
       assert.equal(await page.locator('.location-card').count(),3);
+      await checkLayout(page,'pools');
       await page.locator('.location-card').filter({hasText:'Almaty Arena'}).getByRole('link',{name:'Посмотреть занятия'}).click();
       await page.waitForURL('**/services?pool=2');
       assert.equal(await page.locator('.service-card').count(),3);
       await page.getByRole('navigation').getByRole('link',{name:'Услуги'}).click();
       await page.waitForURL('**/services');
+      await checkLayout(page,'catalog');
       await page.locator('[name=q]').fill('Семейное');
       await page.getByRole('button',{name:'Показать'}).click();
       await page.waitForURL(url=>url.pathname==='/services' && url.searchParams.get('q')==='Семейное');
@@ -46,8 +67,10 @@ try {
       await page.waitForURL('**/services/2');
       await page.reload();
       await page.getByRole('heading',{level:1,name:'Семейное плавание'}).waitFor();
+      await checkLayout(page,'service');
       await page.getByRole('link',{name:'Выбрать сеанс'}).click();
       await page.waitForURL('**/register?next=*');
+      await checkLayout(page,'register');
       assert.equal(await page.locator('[name=next]').inputValue(),'/book?service=2');
       await page.locator('[name=name]').fill('Анна');
       await page.locator('[name=address]').fill('Алматы, просп. Абая, 10');
@@ -58,17 +81,22 @@ try {
       await page.getByRole('button',{name:'Семейное плавание',exact:true}).waitFor();
       assert.equal(await page.getByRole('button',{name:'Семейное плавание',exact:true}).getAttribute('aria-pressed'),'true');
       await page.locator('[data-day]').first().waitFor();
-      for (const width of [320,390,810,1440]) {
-        await page.setViewportSize({width,height:1000});
-        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
-        if(name==='Chromium' && [390,1440].includes(width)) await page.screenshot({path:'test-results/product-book-'+width+'.png',fullPage:true});
-      }
+      await checkLayout(page,'product-book',name==='Chromium');
       await page.setViewportSize({width:390,height:900});
       await page.locator('#next').click();
       const chosenDate=new URL(page.url()).searchParams.get('date');
       assert.ok(chosenDate);
       await page.reload();
       await page.locator('[data-day="'+chosenDate+'"][aria-pressed=true]').waitFor();
+      const calendar=page.locator('#booking-date');
+      assert.equal(await calendar.count(),1,'Booking has a direct date picker');
+      assert.equal(await calendar.inputValue(),chosenDate);
+      await calendar.fill(calendarDay);
+      await page.waitForURL(url=>url.searchParams.get('date')===calendarDay && url.searchParams.get('service')==='2');
+      await page.locator('[data-day="'+calendarDay+'"][aria-pressed=true]').waitFor();
+      await page.reload();
+      await page.locator('[data-day="'+calendarDay+'"][aria-pressed=true]').waitFor();
+      assert.equal(await calendar.inputValue(),calendarDay);
       await page.locator('[data-slot]').first().click();
       await page.locator('[data-quantity="1"]').click();
       await page.locator('#book').click();
@@ -81,6 +109,7 @@ try {
       await page.reload();
       await page.getByText('Подтверждено',{exact:true}).waitFor();
       await page.getByText('мкр. Нуркент, 7',{exact:false}).waitFor();
+      await checkLayout(page,'ticket');
       const guest=await browser.newPage();
       try {
         await guest.goto(ticket);
@@ -105,10 +134,12 @@ try {
       await page.getByRole('link',{name:'Мои бронирования'}).click();
       await page.waitForURL('**/account/history');
       await page.getByText('Отменено',{exact:true}).waitFor();
+      await checkLayout(page,'account-history');
       await page.locator('#logout').click();
       await page.waitForURL(base+'/');
       await page.getByRole('navigation').getByRole('link',{name:'Посещение'}).click();
       await page.waitForURL('**/visit');
+      await checkLayout(page,'visit');
       await page.route('https://api.open-meteo.com/**',route=>route.fulfill({json:{current:{temperature_2m:8.2}},headers:{'access-control-allow-origin':'*'}}));
       await page.locator('#visit-weather').click();
       await page.getByText('Сейчас в Алматы: 8 °C · Open-Meteo',{exact:true}).waitFor();
@@ -123,18 +154,37 @@ try {
         await page.locator('[name=password]').fill('test-admin-password');
         await page.getByRole('button',{name:'Войти',exact:true}).click();
         await page.waitForURL('**/admin/bookings');
+        await page.locator('#admin-search').waitFor();
+        await checkLayout(page,'admin-bookings');
         await page.locator('#admin-search').fill('chromium');
         await page.getByText(/chromium@example.test/).waitFor();
         await page.locator('#admin-status').selectOption('confirmed');
         await page.getByText('Бронирований пока нет.').waitFor();
+        const filtered=new URL(page.url());
+        assert.equal(filtered.searchParams.get('q'),'chromium','Admin search is shareable by URL');
+        assert.equal(filtered.searchParams.get('status'),'confirmed');
+        await page.reload();
+        await page.getByText('Бронирований пока нет.').waitFor();
+        assert.equal(await page.locator('#admin-search').inputValue(),'chromium');
+        assert.equal(await page.locator('#admin-status').inputValue(),'confirmed');
+        await page.locator('#admin-status').selectOption('cancelled');
+        await page.getByText(/chromium@example.test/).waitFor();
         await page.getByRole('link',{name:'Услуги и цены'}).click();
         await page.waitForURL('**/admin/services');
+        await page.locator('[data-edit-service="1"]').waitFor();
+        await checkLayout(page,'admin-services');
         await page.locator('[data-edit-service="1"]').click();
         await page.locator('[name=price]').fill('2700');
         await page.getByRole('button',{name:'Сохранить услугу'}).click();
         await page.locator('.records__item').getByText(/2.700/).waitFor();
         await page.locator('.tabs').getByRole('link',{name:'Расписание',exact:true}).click();
+        await page.locator('#admin-date').fill(day);
+        await page.waitForURL(url=>url.pathname==='/admin/schedule' && url.searchParams.get('date')===day);
+        await page.reload();
+        await page.locator('#admin-date').waitFor();
+        await checkLayout(page,'admin-schedule');
         await page.getByRole('button',{name:'Добавить сеанс'}).click();
+        assert.equal(await page.locator('#admin-date').inputValue(),day);
         await page.locator('[name=start]').fill(day+'T23:59');
         await page.locator('[name=capacity]').fill('5');
         await page.getByRole('button',{name:'Сохранить сеанс'}).click();
@@ -146,6 +196,7 @@ try {
         await session.waitFor({state:'detached'});
         await page.getByRole('link',{name:'Статистика по услугам'}).click();
         await page.getByRole('heading',{name:'Посетители по услугам'}).waitFor();
+        await checkLayout(page,'admin-metrics');
         const ended=await page.request.post(base+'/api/admin/slots',{data:{serviceId:4,start:day+'T23:55',capacity:1,active:false}});
         assert.equal(ended.status(),201);
         const {id:closedSlot}=await ended.json();

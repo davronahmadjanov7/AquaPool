@@ -22,7 +22,7 @@ app.use((req,res,next)=>{
   res.set({
     'X-Content-Type-Options':'nosniff',
     'Referrer-Policy':'same-origin',
-    'Content-Security-Policy':"default-src 'self'; connect-src 'self' https://api.open-meteo.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+    'Content-Security-Policy':"default-src 'self'; connect-src 'self' https://api.open-meteo.com; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
   });
   if (req.secure) res.set('Strict-Transport-Security','max-age=31536000');
   if (process.env.AQUAPOOL_LOG!=='false') {

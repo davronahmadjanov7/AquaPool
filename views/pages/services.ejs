@@ -7,6 +7,6 @@
     <button class="button button--primary" type="submit">Показать</button>
     <% if (q || sort || pool) { %><a class="button button--outline" href="/services">Сбросить</a><% } %>
   </form>
-  <% if (services.length) { %><%- include('../partials/cards') %>
-  <% } else { %><div class="panel muted"><%= q?'По вашему запросу ничего не найдено.':'Сейчас нет доступных услуг.' %></div><% } %>
+  <% if (services.length) { %><p class="catalog-meta">Найдено предложений — <%= services.length %></p><%- include('../partials/cards') %>
+  <% } else { %><div class="panel muted"><%= q || pool ? 'По выбранным условиям ничего не найдено.' : 'Сейчас нет доступных услуг.' %></div><% } %>
 </section>

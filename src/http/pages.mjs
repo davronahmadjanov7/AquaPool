@@ -1,6 +1,8 @@
 import express, {Router} from 'express';
 import {publicServices,publicPools} from '../model/catalog.mjs';
 import {cookieOptions,createSession,lifetime,login,register} from '../model/accounts.mjs';
+import {demoEnabled} from '../model/seed.mjs';
+import {poolDay} from '../model/time.mjs';
 import {limitAuth,originGuard,session} from './middleware.mjs';
 import {schemas} from './validation.mjs';
 
@@ -9,11 +11,12 @@ const money = value => new Intl.NumberFormat('ru-KZ').format(value)+' ₸';
 const formatVisit = value => new Intl.DateTimeFormat('ru-KZ',{
   timeZone:'Asia/Almaty',dateStyle:'long',timeStyle:'short'
 }).format(new Date(value+'Z'));
-const safeNext = value => typeof value==='string' && /^\/(?:book|account|admin)(?:\/[a-z0-9-]+)*(?:\?[a-z0-9=&%-]+)?$/i.test(value) ? value : '/account';
+const safeNext = value => typeof value==='string' && !/[\s\p{Cc}#]/u.test(value)
+  && /^\/(?:book|account|admin)(?:\/[a-z0-9-]+)*$/i.test(value.split('?')[0]) ? value : '/account';
 
 export function pages(db) {
   const router=Router();
-  const demo=process.env.AQUAPOOL_SEED_DEMO!=='false';
+  const demo=demoEnabled();
   const view = (req,res,page,title,params={}) => {
     res.set('Cache-Control','private, no-store');
     res.render('layout',{page,title,user:req.user,money,formatVisit,demo,path:req.path,...params});
@@ -42,9 +45,12 @@ export function pages(db) {
     if (!service) return error(req,res,404,'Услуга не найдена','Откройте каталог, чтобы посмотреть доступные услуги.');
     view(req,res,'service',service.name,{service});
   });
-  router.get('/book',session(db),(req,res)=>{
+  router.get('/book',session(db),async (req,res)=>{
     if (!req.user) return res.set('Cache-Control','private, no-store').redirect('/register?next='+encodeURIComponent(safeNext(req.originalUrl)));
-    view(req,res,'book','Расписание и запись');
+    const bookingServices=await publicServices(db);
+    const serviceId=typeof req.query.service==='string'?Number(req.query.service):0;
+    const bookingService=bookingServices.find(item=>item.id===serviceId) ?? bookingServices[0];
+    view(req,res,'book','Расписание и запись',{bookingServices,bookingService,bookingToday:poolDay()});
   });
   router.get(['/about','/visit'],session(db),(req,res)=>view(req,res,'visit','Подготовка к визиту'));
   for (const [path,action,isRegister] of [['/login',login,false],['/register',register,true]]) {

@@ -4,56 +4,88 @@ import {poolDay,utc} from './time.mjs';
 const coachingName = 'Индивидуальное занятие с тренером';
 const extraCoachingTimes = ['09:00','10:00','13:00','16:00','17:00','20:00'];
 const coachingTimes = ['11:00','15:00','19:00',...extraCoachingTimes];
+const scheduleKey = 'almaty-demo-through:';
+const pools = [
+  ['rakhat','Rakhat Fitness','Бостандыкский район','просп. Абая, 48','https://www.rakhat-fitness.kz/ru/about/contacts/'],
+  ['arena','Almaty Arena','Алатауский район','мкр. Нуркент, 7','https://almatyarena.kz/'],
+  ['almaly','Almaly Fitness','Медеуский район','ул. Керей-Жанибек хандар, 103Б','https://almalyfitness.kz/']
+];
+const examples = [
+  ['Свободное плавание','Самостоятельное плавание на дорожке в удобном темпе.',2500,60,0,'swim',['08:00','10:00','12:00','14:00','16:00','18:00','20:00']],
+  ['Семейное плавание','Сеанс для взрослых и детей, чтобы провести время вместе.',3500,60,1,'family',['10:30','13:30','17:30']],
+  ['Аквааэробика','Групповая тренировка в воде под руководством инструктора.',4000,45,2,'pool',['09:00','15:00','19:00']],
+  [coachingName,'Персональная тренировка с разбором техники и упражнениями под ваш уровень.',8500,45,0,'swim',coachingTimes,1],
+  ['Детское плавание с тренером','Занятие в небольшой группе. Тренер помогает освоиться в воде и научиться плавать.',5500,45,1,'swim',['09:30','16:30'],5],
+  ['Плавание для начинающих','Групповое занятие с тренером по дыханию, скольжению и базовым движениям.',5000,60,2,'swim',['11:30','17:30'],6],
+  ['Свободное плавание','Самостоятельное плавание в удобном темпе.',3000,60,1,'pool',['08:30','12:30','19:30']],
+  ['Техника кроля','Тренировка в небольшой группе для тех, кто уже умеет плавать.',6500,60,2,'swim',['10:30','18:30'],5]
+];
 
-export async function seed(database,{demo=process.env.AQUAPOOL_SEED_DEMO!=='false',adminEmail=process.env.AQUAPOOL_ADMIN_EMAIL,adminPassword=process.env.AQUAPOOL_ADMIN_PASSWORD}={}) {
+export function demoEnabled() {
+  return (process.env.AQUAPOOL_SEED_DEMO ?? String(process.env.NODE_ENV!=='production'))==='true';
+}
+
+async function seedSlots(query,serviceId,days,times,capacity) {
+  if (!days.length) return;
+  const rows = days.flatMap(day=>times.map((time,index)=>[utc(day+'T'+time),capacity ?? [8,6,10,3,12,2,8][index]]));
+  await query(`INSERT INTO slots(service_id,start,capacity)
+    SELECT $1,start,capacity FROM unnest($2::timestamptz[],$3::integer[]) AS schedule(start,capacity)
+    ON CONFLICT(service_id,start) DO NOTHING`,[serviceId,rows.map(row=>row[0]),rows.map(row=>row[1])]);
+}
+
+export async function seed(database,{demo=demoEnabled(),adminEmail=process.env.AQUAPOOL_ADMIN_EMAIL,adminPassword=process.env.AQUAPOOL_ADMIN_PASSWORD}={}) {
   await database.transaction(async ({one,query})=>{
     await query('SELECT pg_advisory_xact_lock(542702)');
-    if (!demo) return;
-    if (await one("SELECT key FROM settings WHERE key='almaty-v1'")) {
-      if (await one("SELECT key FROM settings WHERE key='almaty-coaching-hours-v1'")) return;
-      const coach = await one("SELECT services.id FROM services JOIN pools ON pools.id=services.pool_id WHERE services.name=$1 AND pools.slug='rakhat' AND services.active ORDER BY services.id LIMIT 1",coachingName);
-      if (coach) {
-        const starts = Array.from({length:28},(_,day)=>extraCoachingTimes.map(time=>utc(poolDay(day)+'T'+time))).flat();
-        await query(`INSERT INTO slots(service_id,start,capacity)
-          SELECT $1,start,1 FROM unnest($2::timestamptz[]) AS times(start) WHERE start>$3
-          ON CONFLICT(service_id,start) DO NOTHING`,[coach.id,starts,new Date()]);
-      }
-      await query("INSERT INTO settings VALUES('almaty-coaching-hours-v1')");
-      return;
-    }
-    const legacy = await one("SELECT key FROM settings WHERE key='seed-v1'");
-    const pools = [
-      ['rakhat','Rakhat Fitness','Бостандыкский район','просп. Абая, 48','https://www.rakhat-fitness.kz/ru/about/contacts/'],
-      ['arena','Almaty Arena','Алатауский район','мкр. Нуркент, 7','https://almatyarena.kz/'],
-      ['almaly','Almaly Fitness','Медеуский район','ул. Керей-Жанибек хандар, 103Б','https://almalyfitness.kz/']
-    ];
     const ids = [];
     for (const pool of pools) {
-      const {id} = await one('INSERT INTO pools(slug,name,district,address,website) VALUES($1,$2,$3,$4,$5) ON CONFLICT(slug) DO UPDATE SET slug=EXCLUDED.slug RETURNING id',...pool);
-      ids.push(id);
+      const row = await one('INSERT INTO pools(slug,name,district,address,website) VALUES($1,$2,$3,$4,$5) ON CONFLICT(slug) DO NOTHING RETURNING id',...pool);
+      ids.push(row?.id ?? (await one('SELECT id FROM pools WHERE slug=$1',pool[0])).id);
     }
-    const examples = [
-      ['Свободное плавание','Самостоятельное плавание на дорожке в удобном темпе.',2500,60,0,'swim',['08:00','10:00','12:00','14:00','16:00','18:00','20:00']],
-      ['Семейное плавание','Сеанс для взрослых и детей, чтобы провести время вместе.',3500,60,1,'family',['10:30','13:30','17:30']],
-      ['Аквааэробика','Групповая тренировка в воде под руководством инструктора.',4000,45,2,'pool',['09:00','15:00','19:00']],
-      [coachingName,'Персональная тренировка с разбором техники и упражнениями под ваш уровень.',8500,45,0,'swim',coachingTimes,1],
-      ['Детское плавание с тренером','Занятие в небольшой группе. Тренер помогает освоиться в воде и научиться плавать.',5500,45,1,'swim',['09:30','16:30'],5],
-      ['Плавание для начинающих','Групповое занятие с тренером по дыханию, скольжению и базовым движениям.',5000,60,2,'swim',['11:30','17:30'],6],
-      ['Свободное плавание','Самостоятельное плавание в удобном темпе.',3000,60,1,'pool',['08:30','12:30','19:30']],
-      ['Техника кроля','Тренировка в небольшой группе для тех, кто уже умеет плавать.',6500,60,2,'swim',['10:30','18:30'],5]
-    ];
+    if (!demo) return;
+    const days = Array.from({length:28},(_,offset)=>poolDay(offset));
+    const scheduleEnd = days.at(-1);
+    const key = scheduleKey+scheduleEnd;
+    const recorded = await one('SELECT key FROM settings WHERE starts_with(key,$1) LIMIT 1',scheduleKey);
+    if (recorded?.key >= key) return;
+    const existingDemo = await one("SELECT key FROM settings WHERE key='almaty-v1'");
+    const legacy = !existingDemo && await one("SELECT key FROM settings WHERE key='seed-v1'");
+    const previousSchedule = recorded?.key.slice(scheduleKey.length);
+    const addCoachingHours = existingDemo && !await one("SELECT key FROM settings WHERE key='almaty-coaching-hours-v1'");
     for (const [index,[name,description,price,duration,pool,image,times,capacity]] of examples.entries()) {
-      const existing = legacy && index<3 && await one('SELECT id FROM services WHERE id=$1 AND name=$2',index+1,name);
-      if (existing) {
-        await query('UPDATE services SET pool_id=$1 WHERE id=$2 AND pool_id IS NULL',[ids[pool],existing.id]);
-        if (index===0) await query('UPDATE services SET description=$1 WHERE id=$2 AND description=$3',[description,existing.id,'Дорожка в 25-метровом бассейне в удобном для вас темпе.']);
-        continue;
+      let service;
+      let serviceEnd = previousSchedule;
+      if (existingDemo) {
+        service = await one('SELECT id FROM services WHERE name=$1 AND pool_id=$2 AND active ORDER BY id LIMIT 1',name,ids[pool]);
+        if (!service) continue;
+        if (!serviceEnd) {
+          // Older demo databases have no schedule marker. Infer coverage from this service's recurring times.
+          serviceEnd = (await one(`SELECT MAX((start AT TIME ZONE 'Asia/Almaty')::date)::text AS day
+            FROM slots WHERE service_id=$1 AND start < $2
+            AND (start AT TIME ZONE 'Asia/Almaty')::time = ANY($3::time[])`,
+          service.id,utc(poolDay(28)+'T00:00'),times)).day;
+        }
+        if (addCoachingHours && name===coachingName) {
+          const starts = days.flatMap(day=>extraCoachingTimes.map(time=>utc(day+'T'+time))).filter(start=>Date.parse(start)>Date.now());
+          await query(`INSERT INTO slots(service_id,start,capacity)
+            SELECT $1,start,1 FROM unnest($2::timestamptz[]) AS times(start)
+            ON CONFLICT(service_id,start) DO NOTHING`,[service.id,starts]);
+        }
+      } else {
+        service = legacy && index<3 && await one('SELECT id,active FROM services WHERE id=$1 AND name=$2',index+1,name);
+        if (service) {
+          await query('UPDATE services SET pool_id=$1 WHERE id=$2 AND pool_id IS NULL',[ids[pool],service.id]);
+          if (index===0) await query('UPDATE services SET description=$1 WHERE id=$2 AND description=$3',[description,service.id,'Дорожка в 25-метровом бассейне в удобном для вас темпе.']);
+          if (!service.active) continue;
+          const {day:lastDay} = await one("SELECT MAX((start AT TIME ZONE 'Asia/Almaty')::date)::text AS day FROM slots WHERE service_id=$1",service.id);
+          serviceEnd = lastDay;
+        } else {
+          service = await one('INSERT INTO services(name,description,price,duration,image,pool_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',name,description,price,duration,image,ids[pool]);
+        }
       }
-      const {id} = await one('INSERT INTO services(name,description,price,duration,image,pool_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',name,description,price,duration,image,ids[pool]);
-      const rows = Array.from({length:28},(_,day)=>times.map((time,index)=>[utc(poolDay(day)+'T'+time),capacity ?? [8,6,10,3,12,2,8][index]])).flat();
-      await query('INSERT INTO slots(service_id,start,capacity) SELECT $1,* FROM unnest($2::timestamptz[],$3::integer[])',[id,rows.map(row=>row[0]),rows.map(row=>row[1])]);
+      await seedSlots(query,service.id,days.filter(day=>!serviceEnd || day>serviceEnd),times,capacity);
     }
-    await query("INSERT INTO settings VALUES('almaty-v1'),('almaty-coaching-hours-v1')");
+    if (recorded) await query('DELETE FROM settings WHERE key=$1',[recorded.key]);
+    await query("INSERT INTO settings VALUES('almaty-v1'),('almaty-coaching-hours-v1'),($1) ON CONFLICT DO NOTHING",[key]);
   });
   const email = adminEmail?.trim().toLowerCase();
   const password = adminPassword;

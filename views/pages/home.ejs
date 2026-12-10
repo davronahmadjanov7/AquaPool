@@ -1,15 +1,29 @@
-<section class="hero home-hero">
-  <div class="wrap hero__inner">
-    <div class="hero__copy">
-      <h1>Плавание <em>в&nbsp;Алматы</em></h1>
-      <p>Утренний заплыв до работы, первый урок с тренером или выходные в воде. Выберите бассейн в удобном районе Алматы и запланируйте визит.</p>
-      <div class="home-hero__actions"><a href="/book" class="button button--primary hero__action">Найти сеанс</a><a href="/pools" class="button home-hero__secondary">Бассейны Алматы</a></div>
+<section class="wrap home-hero">
+  <div class="home-hero__body">
+    <span class="home-hero__location">Алматы, Казахстан</span>
+    <h1>Плавание <em>в Алматы</em></h1>
+    <p>Самостоятельные заплывы, семейные занятия и тренировки. Сравните бассейны и забронируйте удобное время онлайн.</p>
+    <div class="home-hero__actions">
+      <a href="/book" class="button button--accent">Найти сеанс</a>
+      <a href="/pools" class="button home-hero__secondary">Бассейны Алматы</a>
     </div>
+    <dl class="home-hero__facts" aria-label="AquaPool в цифрах">
+      <div><dt>Бассейны</dt><dd><%= poolCount %></dd></div>
+      <div><dt>Варианты занятий</dt><dd><%= serviceCount %></dd></div>
+      <% if (minDuration !== null) { %><div><dt>Длительность</dt><dd>от <%= minDuration %> мин</dd></div><% } %>
+    </dl>
+  </div>
+  <div class="home-hero__image">
+    <img src="/pool.webp" srcset="/pool-small.webp 640w, /pool.webp 1200w" sizes="(min-width: 1240px) 650px, (min-width: 760px) 52vw, 100vw" width="1200" height="1600" fetchpriority="high" alt="Крытый бассейн с дорожками для плавания">
   </div>
 </section>
-<section class="wrap section home-intro">
-  <div><div class="eyebrow">AQUAPOOL В АЛМАТЫ</div><h2>Выбор бассейна и запись</h2></div>
-  <div><p>Начните с удобного района. AquaPool показывает адрес бассейна, стоимость и доступные места до записи. После подтверждения вся информация о визите сохранится в личном кабинете.</p>
-    <dl class="home-intro__facts"><div><dt>Площадки</dt><dd><%= poolCount %></dd></div><div><dt>Варианты занятий</dt><dd><%= serviceCount %></dd></div><% if (minDuration !== null) { %><div><dt>Длительность</dt><dd>от <%= minDuration %> мин</dd></div><% } %></dl>
+<section class="wrap section home-guide">
+  <div class="page-heading">
+    <h2>Спланируйте визит</h2>
+  </div>
+  <div class="home-guide__grid">
+    <a href="/pools" class="panel home-guide__card"><h3>Выберите бассейн</h3><p>Сравните адреса площадок и доступные там занятия.</p><span aria-hidden="true">↗</span></a>
+    <a href="/services" class="panel home-guide__card"><h3>Подберите занятие</h3><p>Посмотрите стоимость и длительность для каждого формата.</p><span aria-hidden="true">↗</span></a>
+    <a href="/visit" class="panel home-guide__card"><h3>Подготовьтесь к визиту</h3><p>Узнайте, что взять с собой и где найти номер записи.</p><span aria-hidden="true">↗</span></a>
   </div>
 </section>

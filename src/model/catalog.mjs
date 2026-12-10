@@ -53,9 +53,11 @@ export async function saveSlot(db,id,{serviceId,start,capacity,active}) {
       if (!id) return tx.one('INSERT INTO slots(service_id,start,capacity,active) VALUES($1,$2,$3,$4) RETURNING id',serviceId,timestamp,capacity,active);
       const slot = await tx.one('SELECT * FROM slots WHERE id=$1 FOR UPDATE',id);
       if (!slot) throw problem(404,'Сеанс не найден.');
-      const {reserved} = await tx.one(`SELECT ${booked} AS reserved FROM slots WHERE id=$1`,id);
+      const {reserved,has_history} = await tx.one(`SELECT ${booked} AS reserved,
+        EXISTS(SELECT 1 FROM bookings WHERE slot_id=slots.id) AS has_history FROM slots WHERE id=$1`,id);
       if (capacity<reserved) throw problem(409,'Вместимость меньше числа записанных посетителей.');
-      if (reserved && (Date.parse(slot.start+'Z')!==Date.parse(timestamp) || slot.service_id!==serviceId)) throw problem(409,'Для изменения времени или услуги сначала отмените действующие записи.');
+      if (has_history && slot.service_id!==serviceId) throw problem(409,'Нельзя изменить услугу сеанса с историей записей.');
+      if (reserved && Date.parse(slot.start+'Z')!==Date.parse(timestamp)) throw problem(409,'Для изменения времени сначала отмените действующие записи.');
       return tx.one('UPDATE slots SET service_id=$1,start=$2,capacity=$3,active=$4 WHERE id=$5 RETURNING id',serviceId,timestamp,capacity,active,id);
     });
   } catch (error) {

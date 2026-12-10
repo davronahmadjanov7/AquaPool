@@ -1,11 +1,15 @@
 <div class="catalog__cards">
   <% for (const item of services) { %>
+    <% const poolPhoto = item.image === 'pool'; %>
     <article class="service-card">
-      <a href="/services/<%= item.id %>" tabindex="-1" aria-hidden="true"><img src="/<%= item.image %>.jpg" alt="" width="400" height="175" loading="lazy"></a>
+      <div class="service-card__media">
+        <img src="/<%= item.image %>-small.webp" srcset="/<%= item.image %>-small.webp <%= poolPhoto ? 640 : 480 %>w, /<%= item.image %>.webp <%= poolPhoto ? 1200 : 800 %>w" sizes="(min-width: 760px) 32vw, (min-width: 531px) 49vw, 96vw" alt="" width="<%= poolPhoto ? 640 : 480 %>" height="<%= poolPhoto ? 853 : 320 %>" loading="lazy" decoding="async">
+        <span class="service-card__duration"><%= item.duration %> мин</span>
+      </div>
       <div class="service-card__body">
-        <span class="eyebrow"><%= item.duration %> МИН</span>
         <h2><a href="/services/<%= item.id %>"><%= item.name %></a></h2>
-        <p><%= item.description %></p><% if (item.pool_name) { %><p class="service-card__location"><strong><%= item.pool_name %></strong><br><%= item.pool_address %></p><% } %>
+        <p><%= item.description %></p>
+        <% if (item.pool_name) { %><p class="service-card__location"><strong><%= item.pool_name %></strong><br><%= item.pool_address %></p><% } %>
         <div class="service-card__bottom"><span><strong><%= money(item.price) %></strong> <small class="muted">за человека</small></span><a class="button button--outline" href="/book?service=<%= item.id %>">Выбрать время</a></div>
       </div>
     </article>
