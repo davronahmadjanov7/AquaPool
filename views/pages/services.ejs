@@ -1,12 +1,26 @@
 <section class="wrap section">
   <div class="page-heading"><h1>Занятия в бассейнах Алматы</h1><p>Сравните форматы, стоимость и длительность сеансов.</p></div>
   <form class="panel catalog-filter" method="get" action="/services">
-    <label>Поиск услуги<input type="search" name="q" value="<%= q %>" maxlength="100" placeholder="Например, плавание"></label>
-    <label>Бассейн<select name="pool"><option value="">Все бассейны</option><% for (const item of pools) { %><option value="<%= item.id %>" <%= pool?.id===item.id?'selected':'' %>><%= item.name %></option><% } %></select></label>
-    <label>Сортировка<select name="sort"><option value="">По умолчанию</option><option value="price" <%= sort==='price'?'selected':'' %>>Сначала дешевле</option><option value="duration" <%= sort==='duration'?'selected':'' %>>Сначала короче</option></select></label>
-    <button class="button button--primary" type="submit">Показать</button>
-    <% if (q || sort || pool) { %><a class="button button--outline" href="/services">Сбросить</a><% } %>
+    <div class="catalog-filter__fields">
+      <label class="catalog-filter__search">Поиск услуги<input type="search" name="q" value="<%= q %>" maxlength="100" placeholder="Например, плавание"></label>
+      <label>Бассейн<select name="pool"><option value="">Все бассейны</option><% for (const item of pools) { %><option value="<%= item.id %>"<%= pool?.id===item.id?' selected':'' %>><%= item.name %></option><% } %></select></label>
+      <% const shortFormats={free:'Свободное',family:'Семейное',other:'Другой'}; %>
+      <label>Формат<select name="format"><option value="">Все форматы</option><% for (const [value,label] of Object.entries(serviceFormats)) { %><option value="<%= value %>"<%= format===value?' selected':'' %>><%= shortFormats[value] ?? label %></option><% } %></select></label>
+      <label>Цена до, ₸<input type="number" name="maxPrice" min="0" max="10000000" step="1" value="<%= maxPrice ?? '' %>" placeholder="Любая"></label>
+      <label>Сортировка<select name="sort"><option value="">По умолчанию</option><option value="price"<%= sort==='price'?' selected':'' %>>Дешевле</option><option value="duration"<%= sort==='duration'?' selected':'' %>>Короче</option></select></label>
+    </div>
+    <div class="catalog-filter__actions">
+      <button class="button button--primary" type="submit">Показать</button>
+      <% if (hasFilters) { %><a class="button button--outline" href="/services">Сбросить</a><% } %>
+    </div>
   </form>
-  <% if (services.length) { %><p class="catalog-meta">Найдено предложений — <%= services.length %></p><%- include('../partials/cards') %>
-  <% } else { %><div class="panel muted"><%= q || pool ? 'По выбранным условиям ничего не найдено.' : 'Сейчас нет доступных услуг.' %></div><% } %>
+  <% if (services.length) { %>
+    <p class="catalog-meta">Найдено предложений — <strong><%= services.length %></strong></p>
+    <%- include('../partials/cards',{inPool:false}) %>
+  <% } else { %>
+    <div class="panel catalog-empty">
+      <h2><%= hasFilters ? 'Занятия не найдены' : 'Сейчас нет доступных занятий' %></h2>
+      <% if (hasFilters) { %><p>Попробуйте изменить параметры поиска.</p><% } %>
+    </div>
+  <% } %>
 </section>

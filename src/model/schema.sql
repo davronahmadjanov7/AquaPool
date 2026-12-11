@@ -57,3 +57,20 @@ CREATE INDEX IF NOT EXISTS services_pool ON services(pool_id);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS address text;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS pool_name text;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS pool_address text;
+
+CREATE OR REPLACE FUNCTION legacy_service_format(service_name text) RETURNS text
+LANGUAGE SQL IMMUTABLE AS $$
+  SELECT CASE service_name
+    WHEN 'Свободное плавание' THEN 'free'
+    WHEN 'Семейное плавание' THEN 'family'
+    WHEN 'Аквааэробика' THEN 'fitness'
+    WHEN 'Индивидуальное занятие с тренером' THEN 'coached'
+    WHEN 'Детское плавание с тренером' THEN 'coached'
+    WHEN 'Плавание для начинающих' THEN 'coached'
+    WHEN 'Техника кроля' THEN 'coached'
+    ELSE 'other'
+  END
+$$;
+ALTER TABLE services ADD COLUMN IF NOT EXISTS format text CHECK (format IN ('free','family','coached','fitness','other'));
+UPDATE services SET format=legacy_service_format(name) WHERE format IS NULL;
+ALTER TABLE services ALTER COLUMN format SET DEFAULT 'other', ALTER COLUMN format SET NOT NULL;

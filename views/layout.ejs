@@ -11,7 +11,10 @@
   <link rel="preload" href="/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/pages.css">
-  <% if (['book','workspace','ticket'].includes(page)) { %><script type="module" src="/app.js"></script><% } %>
+  <% if (['pools','pool','services','service'].includes(page)) { %><link rel="stylesheet" href="/catalog.css"><% } %>
+  <% if (page === 'workspace') { %><link rel="stylesheet" href="/admin.css"><% } %>
+  <% const clientApp=['book','workspace','account','ticket'].includes(page); %>
+  <% if (clientApp) { %><script type="module" src="/app.js"></script><% } %>
   <% if (page === 'visit') { %><script type="module" src="/visit-weather.js"></script><% } %>
   <% if (page === 'home') { %><script type="module" src="/legacy-links.js"></script><% } %>
 </head>
@@ -21,22 +24,24 @@
     <div class="wrap site-header__inner">
       <a class="brand" href="/" aria-label="AquaPool — главная"><img src="/favicon.svg" alt="" width="36" height="36">Aqua<span>Pool</span></a>
       <nav aria-label="Главная навигация">
-        <% for (const [url,label] of [['/pools','Бассейны'],['/services','Услуги'],['/book','Расписание'],['/visit','Посещение']]) { %>
+        <% for (const [url,label] of [['/pools','Бассейны'],['/services','Занятия'],['/book','Расписание'],['/visit','Посещение']]) { %>
           <a href="<%= url %>" <% if (path === url || path.startsWith(url+'/')) { %>aria-current="page"<% } %>><%= label %></a>
         <% } %>
       </nav>
-      <a id="account" class="button button--outline" href="<%= user?'/account':'/login' %>"><%= user?'Личный кабинет':'Войти' %></a>
+      <a id="account" class="button button--outline" href="<%= user?'/account':'/login' %>" <% if (path==='/account' || path.startsWith('/account/')) { %>aria-current="page"<% } %>><%= user?'Личный кабинет':'Войти' %></a>
     </div>
   </header>
   <main id="main" tabindex="-1"><%- include('pages/'+page) %></main>
-  <footer>
-    <div class="wrap footer__inner">
-      <a class="brand" href="/"><img src="/favicon.svg" alt="" width="34" height="34">Aqua<span>Pool</span></a>
-      <span>Алматы, Казахстан</span>
-      <a href="/visit">Как подготовиться к визиту</a>
-    </div>
-  </footer>
-  <% if (['book','workspace','ticket'].includes(page)) { %>
+  <% if (page !== 'workspace') { %>
+    <footer>
+      <div class="wrap footer__inner">
+        <a class="brand" href="/"><img src="/favicon.svg" alt="" width="34" height="34">Aqua<span>Pool</span></a>
+        <span>Алматы, Казахстан</span>
+        <a href="/visit">Как подготовиться к визиту</a>
+      </div>
+    </footer>
+  <% } %>
+  <% if (clientApp) { %>
     <dialog id="dialog" aria-labelledby="dialog-title">
       <div class="dialog__heading"><h2 id="dialog-title"></h2><button type="button" class="button-square" id="close-dialog" aria-label="Закрыть">×</button></div>
       <div id="dialog-body"></div>

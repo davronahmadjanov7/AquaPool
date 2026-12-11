@@ -1,0 +1,36 @@
+.venue-grid .location-card { gap: 8px; }
+.location-card h2 a,.venue-link { color: var(--brand); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.venue-link { font-weight: 800; }
+.location-card h2 a:hover,.venue-link:hover { color: var(--brand-hover); text-decoration-thickness: 2px; }
+.venue-district { color: var(--brand); font-size: 13px; font-weight: 800; }
+.venue-address,.venue-price { color: var(--muted); }
+.venue-price { padding-top: 6px; font-size: 14px; }
+.venue-price strong { color: var(--ink); }
+.pool-details__heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px 28px; padding: clamp(22px,4vw,48px); border-radius: var(--radius); background: linear-gradient(115deg,#15464c,var(--deep)); color: #fff; }
+.pool-details__heading .venue-district { color: var(--accent); }
+.pool-details__heading h1 { margin-top: 6px; }
+.pool-details__heading :focus-visible { outline-color: var(--accent); }
+.pool-details__address { margin-top: 9px; color: #deedf0; }
+.pool-details__catalog { margin-top: clamp(26px,5vw,44px); }
+.catalog-filter { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; margin-bottom: 19px; }
+.catalog-filter__fields { display: grid; grid-template-columns: minmax(0,1fr); gap: 11px 14px; }
+.catalog-filter__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.catalog-empty { display: grid; justify-items: start; gap: 8px; }
+.catalog-empty h2 { font-size: 21px; }
+.catalog-empty p { color: var(--muted); }
+.service-card__body h3 { font-size: 21px; }
+.service-card__body h3 a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.service-card p.service-card__format { color: var(--brand); font-size: 13px; font-weight: 800; }
+
+@media (min-width: 380px) {
+  .catalog-filter__fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .catalog-filter__search { grid-column: 1/-1; }
+}
+@media (min-width: 380px) and (max-width: 539px) {
+  .catalog-filter__fields { column-gap: 10px; }
+  .catalog-filter select { padding-inline: 8px; }
+}
+@media (min-width: 980px) {
+  .catalog-filter__fields { grid-template-columns: minmax(0,1.3fr) repeat(4,minmax(0,1fr)); }
+  .catalog-filter__search { grid-column: auto; }
+}

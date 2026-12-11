@@ -33,11 +33,12 @@ npm run demo
 
 ## Страницы
 
-- `/` — главная. `/pools` — бассейны Алматы и фильтры по площадкам. `/services` — каталог с поиском и сортировкой. `/services/:id` — описание, цена и длительность услуги.
-- `/book` — расписание и онлайн-запись после входа. Выбранные услугу и дату можно открыть по ссылке, например `/book?service=2`.
+- `/` — главная с переходами к бассейнам, форматам занятий и расписанию. `/pools` — бассейны Алматы. `/pools/:slug` — адрес, район и занятия конкретной площадки.
+- `/services` — каталог с поиском, фильтрами по бассейну, формату и цене, например `/services?pool=2&format=coached&maxPrice=6000`. `/services/:id` — описание, цена и длительность услуги.
+- `/book` — расписание и онлайн-запись после входа. Выбор можно передать в ссылке через `pool`, `service` и `date`. После авторизации открывается выбранное расписание.
 - `/visit` — подготовка к посещению и ответы на вопросы. `/login` и `/register` — авторизация.
-- `/account`, `/account/history` и `/account/bookings/:code` — предстоящие записи, история и детали бронирования.
-- `/admin/schedule`, `/admin/services`, `/admin/bookings` и `/admin/metrics` — расписание, каталог, поиск записей и статистика. Страницы и API доступны только администратору.
+- `/account` — ближайший визит и другие предстоящие записи. `/account/history` — завершённые и отменённые визиты. `/account/bookings/:code` — билет и отмена предстоящей записи.
+- `/admin` — обзор ближайших сеансов, загрузки бассейнов и записей за период. `/admin/schedule`, `/admin/services`, `/admin/bookings` и `/admin/metrics` — расписание, каталог, поиск записей и статистика. Страницы и API доступны только администратору.
 
 ## Архитектура
 
@@ -62,6 +63,10 @@ npm run demo
 | GET /api/bookings | Записи текущего пользователя |
 | POST /api/bookings/:id/cancel | Отмена с сохранением истории |
 | GET /api/admin?date=YYYY-MM-DD | Расписание, услуги, записи, статистика |
+| GET /api/admin/dashboard?from=YYYY-MM-DD&to=YYYY-MM-DD | Загрузка бассейнов и записи за период, ближайшие сеансы |
+| GET /api/admin/schedule?date=YYYY-MM-DD&pool=2 | Расписание дня и вместимость по выбранному бассейну |
+| GET /api/admin/records?q=…&status=confirmed&pool=2&page=1 | Поиск записей, фильтры по статусу, бассейну и периоду, пагинация |
+| GET /api/admin/catalog | Услуги и площадки для редактирования |
 | POST /api/admin/services или /api/admin/slots | Создание ресурса, 201 |
 | PUT /api/admin/services/:id или /api/admin/slots/:id | Обновление ресурса |
 | DELETE /api/admin/slots/:id | Удаление сеанса без истории, 204 |
@@ -74,7 +79,7 @@ npx playwright install chromium firefox webkit
 npm run test:browser
 ```
 
-Для проверки через уже установленный Microsoft Edge задайте `BROWSER_CHANNEL=msedge` перед браузерным тестом. Тесты используют временную базу PostgreSQL через PGlite. В production приложение использует `pg` и требует `DATABASE_URL`. Для интеграционной проверки через сетевой PostgreSQL задайте `AQUAPOOL_TEST_DATABASE_URL` URL пустой тестовой базы перед командой `npm test`. Тест создаёт записи в этой базе.
+Для проверки через уже установленный Microsoft Edge задайте `BROWSER_CHANNEL=msedge` перед браузерным тестом. Тесты используют временную базу PostgreSQL через PGlite. В production приложение использует `pg` и требует `DATABASE_URL`. Для проверки бронирования через сетевой PostgreSQL укажите URL пустой тестовой базы в `AQUAPOOL_TEST_DATABASE_URL`. Для проверок панели администратора укажите URL другой пустой базы в `AQUAPOOL_ADMIN_TEST_DATABASE_URL`. Команда `npm test` создаёт в этих базах тестовые данные.
 
 ## Облачное размещение
 

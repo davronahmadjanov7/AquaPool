@@ -1,0 +1,13 @@
+<article id="booking-<%= record.id %>" tabindex="-1" class="panel records__item <%= featured ? 'account-visit--featured' : 'account-visit' %>">
+  <div class="account-visit__details">
+    <span class="status <%= record.status==='cancelled' ? 'status--cancelled' : history ? 'status--past' : '' %>"><%= record.status==='cancelled' ? 'Отменено' : history ? 'Время сеанса прошло' : 'Подтверждено' %></span>
+    <h3><%= record.service %></h3>
+    <p><time datetime="<%= record.start %>Z"><%= formatVisit(record.start) %></time></p>
+    <% if (record.pool_name) { %><p class="muted"><%= record.pool_name %><%= record.pool_address ? ' · '+record.pool_address : '' %></p><% } %>
+    <p class="muted">№ <%= record.code %> · Посетители: <%= record.quantity %> · <%= money(record.total) %></p>
+  </div>
+  <div class="records__actions">
+    <a class="button <%= featured ? 'button--accent' : 'button--outline' %>" href="/account/bookings/<%= record.code %>">Смотреть билет</a>
+    <% if (!history) { %><button class="button button--danger" type="button" data-cancel="<%= record.id %>">Отменить запись</button><% } %>
+  </div>
+</article>

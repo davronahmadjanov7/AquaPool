@@ -19,9 +19,15 @@ try {
     }
     for (const [table,fields] of Object.entries(tables)) {
       const rows=source.prepare('SELECT '+fields.join(',')+' FROM '+table).all();
+      const columns=[...fields];
+      const placeholders=fields.map((_,index)=>'$'+(index+1));
+      if (table==='services') {
+        columns.push('format');
+        placeholders.push('legacy_service_format($'+(fields.indexOf('name')+1)+')');
+      }
       for (const row of rows) {
         const values=fields.map(field=>field==='start'?row.start+'Z':field==='active'?Boolean(row.active):row[field]);
-        await tx.query('INSERT INTO '+table+' ('+fields.join(',')+') VALUES('+fields.map((_,index)=>'$'+(index+1)).join(',')+')',values);
+        await tx.query('INSERT INTO '+table+' ('+columns.join(',')+') VALUES('+placeholders.join(',')+')',values);
       }
       if (fields.includes('id')) await tx.query("SELECT setval(pg_get_serial_sequence($1,'id'),COALESCE(MAX(id),1),COUNT(*)>0) FROM "+table,[table]);
       console.log(table+': '+rows.length);

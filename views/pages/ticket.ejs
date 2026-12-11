@@ -8,11 +8,11 @@
     </header>
     <div class="ticket__body">
       <dl class="offer__facts">
-        <div><dt>Время посещения</dt><dd><%= formatVisit(record.start) %></dd></div>
+        <div><dt>Дата и время</dt><dd><time datetime="<%= record.start %>Z"><%= formatVisit(record.start) %></time></dd></div>
         <div><dt>Посетители</dt><dd><%= record.quantity %></dd></div>
         <div><dt>Стоимость</dt><dd><%= money(record.total) %></dd></div>
       </dl>
-      <% if (record.pool_name) { %><div class="location-note"><strong><%= record.pool_name %></strong><p><%= record.pool_address %></p></div><% } %>
+      <div class="location-note"><strong><%= record.pool_name || 'Бассейн' %></strong><p><%= record.pool_address || 'Адрес для этой записи не сохранён.' %></p></div>
       <% if (demo && record.pool_name) { %><p class="muted">Демонстрационное бронирование.</p><% } %>
       <% if (upcoming) { %><p class="muted">Покажите номер бронирования при посещении.</p><% } %>
       <div class="account__actions">

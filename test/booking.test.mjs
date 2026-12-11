@@ -122,6 +122,21 @@ test('parallel bookings cannot exceed capacity and cancellation restores the sea
   const slotsUrl = '/slots?date='+day+'&service='+service.id;
   const {body:[slot,otherSlot]} = await request(slotsUrl,null,accounts[0].cookie);
   assert.equal(slot.status,'available');
+  await t.test('a pool and date survive sign-in and the pool takes priority over a conflicting service',async ()=>{
+    const next='/book?pool=2&service=1&date='+day;
+    const guest=await fetch(base+next,{redirect:'manual'});
+    assert.equal(guest.headers.get('location'),'/register?next='+encodeURIComponent(next));
+    const login=await fetch(base+'/login',{
+      method:'POST',redirect:'manual',body:new URLSearchParams({email:'first@example.test',password:'test-only-123',next})
+    });
+    assert.equal(login.headers.get('location'),next);
+    const response=await fetch(base+next,{headers:{Cookie:login.headers.get('set-cookie').split(';')[0]}});
+    const html=await response.text();
+    assert.equal(response.status,200);
+    assert.match(html,/<option value="2"\s+selected[^>]*>Almaty Arena<\/option>/);
+    assert.match(html,/data-service="2" aria-pressed="true"/);
+    assert.doesNotMatch(html,/data-service="1" aria-pressed="true"/);
+  });
   await t.test('only one active booking per account and session',async ()=>{
     const cookie=accounts[0].cookie;
     const details={slotId:otherSlot.id,quantity:1,price:service.price};
@@ -130,6 +145,24 @@ test('parallel bookings cannot exceed capacity and cancellation restores the sea
     const booking=attempts.find(item=>item.status===201).body;
     assert.equal((await request('/bookings/'+booking.id+'/cancel',{},cookie)).status,200);
     assert.equal((await request('/bookings',details,cookie)).status,201);
+  });
+  await t.test('account prioritizes the nearest future booking and keeps cancelled visits in history',async ()=>{
+    const cookie=accounts[0].cookie;
+    const nextDay = new Date(Date.parse(day)+86400000).toISOString().slice(0,10);
+    const {body:[laterSlot]}=await request('/slots?date='+nextDay+'&service='+service.id,null,cookie);
+    const later=await request('/bookings',{slotId:laterSlot.id,quantity:1,price:service.price},cookie);
+    assert.equal(later.status,201);
+    const {body:records}=await request('/bookings',null,cookie);
+    const next=records.find(item=>item.slot_id===otherSlot.id && item.status==='confirmed');
+    assert.ok(next);
+    const overview=await (await fetch(base+'/account',{headers:{Cookie:cookie}})).text();
+    assert.match(overview,/Ближайший визит/);
+    const nearest=overview.indexOf('/account/bookings/'+next.code);
+    assert.ok(nearest>=0 && nearest<overview.indexOf('/account/bookings/'+later.body.code));
+    assert.equal((await request('/bookings/'+later.body.id+'/cancel',{},cookie)).status,200);
+    const history=await (await fetch(base+'/account/history',{headers:{Cookie:cookie}})).text();
+    assert.ok(history.includes('/account/bookings/'+later.body.code));
+    assert.ok(!history.includes('/account/bookings/'+next.code));
   });
   const {cookie:adminCookie}=await request('/login',{email:'admin@example.test',password:'test-admin-password'});
   const closed=await request('/admin/slots',{serviceId:service.id,start:day+'T23:57',capacity:3,active:false},adminCookie);

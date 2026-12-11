@@ -1,4 +1,4 @@
-<section class="wrap section" id="schedule" data-services="<%= JSON.stringify(bookingServices) %>" data-service="<%= bookingService?.id || 0 %>" data-today="<%= bookingToday %>">
+<section class="wrap section" id="schedule" data-services="<%= JSON.stringify(bookingServices) %>" data-service="<%= bookingService?.id || 0 %>" data-pool="<%= poolId %>" data-today="<%= bookingToday %>">
   <div class="section__heading page-heading">
     <div><h1>Расписание бассейнов</h1><p>Выберите бассейн, занятие и время посещения.</p></div>
     <span class="schedule__timezone" id="local-time">Алматы · UTC+5</span>
@@ -7,13 +7,15 @@
     <div class="panel booking__calendar">
       <label class="booking__location">Бассейн<select id="pool-picker" disabled>
         <option value="0">Все бассейны</option>
-        <% for (const [id,name] of new Map(bookingServices.filter(item=>item.pool_id).map(item=>[item.pool_id,item.pool_name]))) { %>
-          <option value="<%= id %>" <% if (id===bookingService?.pool_id) { %>selected<% } %>><%= name %></option>
+        <% for (const pool of bookingPools) { %>
+          <option value="<%= pool.id %>" <% if (pool.id===poolId) { %>selected<% } %> data-address="<%= pool.address %>" data-slug="<%= pool.slug %>"><%= pool.name %></option>
         <% } %>
       </select></label>
+      <% const selectedPool=bookingPools.find(pool=>pool.id===poolId); %>
+      <p id="booking-venue" class="booking__venue" <%= selectedPool ? '' : 'hidden' %>><span><%= selectedPool?.address %></span> <a class="text-link" href="<%= selectedPool ? '/pools/'+selectedPool.slug : '/pools' %>">О бассейне</a></p>
       <div id="service-tabs" class="tabs booking__services" role="group" aria-label="Услуги">
-        <% for (const item of bookingServices.filter(item=>!bookingService?.pool_id || item.pool_id===bookingService.pool_id)) { %>
-          <button type="button" data-service="<%= item.id %>" aria-pressed="<%= item.id===bookingService?.id %>" disabled><%= !bookingService?.pool_id && item.pool_name ? item.name+' · '+item.pool_name : item.name %></button>
+        <% for (const item of bookingServices.filter(item=>!poolId || item.pool_id===poolId)) { %>
+          <button type="button" data-service="<%= item.id %>" aria-pressed="<%= item.id===bookingService?.id %>" disabled><%= !poolId && item.pool_name ? item.name+' · '+item.pool_name : item.name %></button>
         <% } %>
       </div>
       <div class="calendar__heading">
@@ -35,7 +37,7 @@
     </div>
     <aside class="panel booking-summary" aria-labelledby="booking-summary-title">
       <div class="booking-summary__title"><div class="booking-summary__icon" id="summary-icon"></div><h2 id="booking-summary-title" tabindex="-1">Ваше бронирование</h2></div>
-      <p id="booking-feedback" class="form__error" role="alert"></p>
+      <p id="booking-feedback" class="form__error" role="alert" tabindex="-1"></p>
       <div id="summary"><p class="muted">Сводка появится после загрузки расписания.</p></div>
     </aside>
   </div>

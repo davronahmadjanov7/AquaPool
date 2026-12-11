@@ -1,0 +1,21 @@
+<section class="wrap section pool-details">
+  <a class="back-link" href="/pools">Все бассейны</a>
+  <header class="pool-details__heading">
+    <div>
+      <p class="venue-district"><%= pool.district %></p>
+      <h1><%= pool.name %></h1>
+      <p class="pool-details__address"><%= pool.address %></p>
+    </div>
+    <% if (services.length) { %><a class="button button--accent" href="/book?pool=<%= pool.id %>">Выбрать время</a><% } %>
+  </header>
+  <section class="pool-details__catalog" aria-labelledby="pool-services-heading">
+    <div class="section__heading">
+      <h2 id="pool-services-heading">Занятия в бассейне</h2>
+    </div>
+    <% if (services.length) { %>
+      <%- include('../partials/cards',{inPool:true}) %>
+    <% } else { %>
+      <div class="panel catalog-empty"><p>Для этой площадки пока нет доступных занятий.</p><a class="button button--outline" href="/services">Все занятия</a></div>
+    <% } %>
+  </section>
+</section>

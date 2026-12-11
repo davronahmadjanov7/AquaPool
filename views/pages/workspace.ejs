@@ -1,4 +1,18 @@
 <section class="wrap section account" id="private-page" data-workspace="<%= workspace %>" aria-busy="true">
-  <div class="page-heading"><h1><%= title %></h1><p>Загрузка данных…</p></div>
-  <noscript><p>Для управления записями включите JavaScript.</p></noscript>
+  <div class="admin-workspace">
+    <nav class="panel admin-nav" aria-label="Панель управления">
+      <strong>Управление бассейнами</strong>
+      <div class="admin-nav__links">
+        <% for (const [key,label] of Object.entries(adminPages)) { %>
+          <a href="<%= key==='dashboard' ? '/admin' : '/admin/'+key %>" <% if (key===workspace) { %>aria-current="page"<% } %>><%= label %></a>
+        <% } %>
+      </div>
+      <div class="admin-nav__account"><a href="/account">Личный кабинет</a><button id="logout" type="button" class="button-link">Выйти</button></div>
+    </nav>
+    <div class="admin-workspace__body">
+      <header class="page-heading"><h1><%= adminPages[workspace] %></h1></header>
+      <div id="admin-content"><p class="muted" role="status">Загрузка данных…</p></div>
+      <noscript><p>Для управления записями включите JavaScript.</p></noscript>
+    </div>
+  </div>
 </section>

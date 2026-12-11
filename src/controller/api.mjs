@@ -1,6 +1,7 @@
 import * as accounts from '../model/accounts.mjs';
 import * as bookings from '../model/bookings.mjs';
 import * as catalog from '../model/catalog.mjs';
+import * as admin from '../model/admin.mjs';
 import {poolDay} from '../model/time.mjs';
 
 export function apiController(db) {
@@ -33,6 +34,10 @@ export function apiController(db) {
       res.json({ok:true});
     },
     overview:async (req,res)=>res.json(await catalog.adminOverview(db,req.validated.query.date || poolDay())),
+    dashboard:async (req,res)=>res.json(await admin.dashboard(db,req.validated.query)),
+    schedule:async (req,res)=>res.json(await admin.schedule(db,req.validated.query)),
+    catalog:async (req,res)=>res.json(await admin.catalog(db)),
+    records:async (req,res)=>res.json(await admin.records(db,req.validated.query)),
     metrics:async (req,res)=>res.json(await catalog.serviceMetrics(db)),
     saveService:async (req,res)=>{
       const id=req.validated.params?.id;

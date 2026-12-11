@@ -16,25 +16,30 @@ const paths = {
   ticket:'<path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a3 3 0 0 0 0 6v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a3 3 0 0 0 0-6zM14 5v3m0 3v2m0 3v3"/>'
 };
 const icon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
-const state = {today:'',day:'',week:0,poolId:0,serviceId:0,services:[],slots:[],slotId:0,user:null,quantity:1,accountTab:'upcoming',adminTab:'schedule',adminDate:'',admin:null};
+const state = {today:'',day:'',week:0,poolId:0,serviceId:0,services:[],slots:[],slotId:0,quantity:1,adminTab:'dashboard',adminDate:'',admin:null};
 const service = () => state.services.find(item=>item.id===state.serviceId);
 const slot = () => state.slots.find(item=>item.id===state.slotId);
 const dialog = $('#dialog');
 const page = $('#private-page');
 const workspace = page?.dataset.workspace;
 const schedule = $('#schedule');
-const adminPage = Boolean(workspace && workspace!=='account');
+const adminPage = Boolean(workspace);
 const params = new URLSearchParams(location.search);
 let toastTimer;
 let slotRequest;
+let slotToRestore=0;
 const adminFilters = {
   query: (params.get('q') || '').slice(0,120),
   status: ['confirmed','cancelled'].includes(params.get('status')) ? params.get('status') : '',
-  poolId: Number(params.get('pool')) || 0
+  poolId: adminId(params.get('pool')),
+  from: validDate(params.get('from')) ? params.get('from') : '',
+  to: validDate(params.get('to')) ? params.get('to') : '',
+  page: adminId(params.get('page')) || 1
 };
 const lastBookingDate = '9999-12-24';
 let pageRequest = 0;
-const adminLabels = {schedule:'Расписание',services:'Услуги и цены',bookings:'Бронирования',metrics:'Статистика по услугам'};
+let adminSearchTimer;
+const adminFormats = {free:'Свободное плавание',family:'Семейное плавание',coached:'С тренером',fitness:'Фитнес в воде',other:'Другой формат'};
 const post = (data={}) => ({method:'POST',body:JSON.stringify(data)});
 async function api(path,options) {
   let response;
@@ -61,11 +66,11 @@ function toast(message) {
   node.hidden = false;
   toastTimer = setTimeout(()=>node.hidden=true,4400);
 }
-function showDialog(title,body) {
+function showDialog(title,body,focusTarget='input, textarea, select, .button--primary') {
   $('#dialog-title').textContent = title;
   $('#dialog-body').innerHTML = body;
   if (!dialog.open) dialog.showModal();
-  (dialog.querySelector('input, textarea, select, .button--primary') || $('#close-dialog')).focus();
+  (dialog.querySelector(focusTarget) || $('#close-dialog')).focus();
 }
 function formHandler(action) {
   const form = dialog.querySelector('form');
@@ -87,11 +92,13 @@ function formHandler(action) {
 const formEnd = (label) => `<p class="form__error" role="alert" hidden></p><button class="button button--primary button--wide" type="submit">${label}</button>`;
 const tab = (label,attribute,value,pressed) => `<button type="button" data-${attribute}="${value}" aria-pressed="${pressed}">${escape(label)}</button>`;
 function renderServices() {
-  const pools=new Map(state.services.filter(item=>item.pool_id).map(item=>[item.pool_id,item.pool_name]));
   const picker=$('#pool-picker');
-  picker.innerHTML='<option value="0">Все бассейны</option>'+[...pools].map(([id,name])=>`<option value="${id}">${escape(name)}</option>`).join('');
   picker.value=String(state.poolId);
-  picker.disabled=state.services.length===0;
+  const {address,slug}=picker.selectedOptions[0].dataset;
+  const venue=$('#booking-venue');
+  venue.hidden=!slug;
+  venue.querySelector('span').textContent=address || '';
+  venue.querySelector('a').href=slug?'/pools/'+encodeURIComponent(slug):'/pools';
   $('#service-tabs').innerHTML = state.services.filter(item=>!state.poolId || item.pool_id===state.poolId).map(item=>tab(!state.poolId && item.pool_name?item.name+' · '+item.pool_name:item.name,'service',item.id,item.id===state.serviceId)).join('');
 
 }
@@ -141,13 +148,14 @@ async function loadSlots(keepSelection=false) {
   slotRequest?.abort();
   const request = new AbortController();
   slotRequest = request;
-  const selection = keepSelection ? state.slotId : 0;
+  slotToRestore = keepSelection ? state.slotId || slotToRestore : 0;
+  const selection = slotToRestore;
   const container=$('#slots');
   state.slots = [];
   state.slotId = 0;
   renderSummary();
   if (!service() || !state.day) {
-    container.innerHTML='<p class="schedule__message">Пока нет доступных услуг.</p>';
+    container.innerHTML='<p class="schedule__message">Для этой площадки пока нет доступных занятий. <a class="text-link" href="/services">Открыть каталог</a></p>';
     container.removeAttribute('aria-busy');
     return;
   }
@@ -158,12 +166,18 @@ async function loadSlots(keepSelection=false) {
     if (request.signal.aborted) return;
     state.slots = data;
     state.slotId = data.find(item=>item.id===selection && item.status==='available')?.id || 0;
+    slotToRestore=0;
     if (slot()) state.quantity = Math.min(state.quantity,slot().available);
+    if (selection && !slot() && new URLSearchParams(location.search).has('slot')) {
+      $('#booking-feedback').textContent='Выбранный сеанс больше недоступен. Выберите другое время.';
+    }
+    updateQuery('slot','');
+    updateQuery('visitors','');
     renderSlots();
     renderSummary();
   } catch (error) {
     if (request.signal.aborted) return;
-    if (error.status===401) return loginForBooking();
+    if (error.status===401) return loginForBooking(selection);
     container.innerHTML = `<p class="schedule__message" role="alert">${escape(error.message)} <button class="button-link" type="button" id="retry">Повторить</button></p>`;
   } finally {
     if (slotRequest===request) container.removeAttribute('aria-busy');
@@ -171,12 +185,24 @@ async function loadSlots(keepSelection=false) {
 }
 function setServices(services) {
   state.services = services;
-  if (!service()) state.serviceId = state.services[0]?.id || 0;
-  state.poolId=service()?.pool_id || 0;
+  if (!service() || (state.poolId && service().pool_id!==state.poolId)) {
+    state.serviceId = state.services.find(item=>!state.poolId || item.pool_id===state.poolId)?.id || 0;
+    updateQuery('service',state.serviceId);
+  }
   renderServices();
 }
-function loginForBooking() {
-  location.replace('/login?next='+encodeURIComponent(location.pathname+location.search));
+function loginForBooking(selection=state.slotId) {
+  const destination=new URL(location.href);
+  if (schedule) {
+    destination.searchParams.set('pool',state.poolId);
+    if (state.serviceId) destination.searchParams.set('service',state.serviceId);
+    if (state.day) destination.searchParams.set('date',state.day);
+    if (selection) {
+      destination.searchParams.set('slot',selection);
+      destination.searchParams.set('visitors',state.quantity);
+    }
+  }
+  location.replace('/login?next='+encodeURIComponent(destination.pathname+destination.search));
 }
 function review() {
   $('#booking-feedback').textContent='';
@@ -190,12 +216,14 @@ function review() {
     let record;
     try { record = await api('/bookings',post({slotId:chosen.id,quantity,price:product.price})); }
     catch (error) {
-      if (error.status===401) return loginForBooking();
+      if (error.status===401) return loginForBooking(chosen.id);
       if (error.status===409) {
         setServices(await api('/services'));
         await loadSlots(true);
         dialog.close();
-        $('#booking-feedback').textContent=error.message;
+        const feedback=$('#booking-feedback');
+        feedback.textContent=error.message;
+        feedback.focus();
         return;
       }
       throw error;
@@ -220,55 +248,157 @@ function records(items,admin=false) {
 }
 function cancel(id,admin) {
   showDialog('Отменить бронирование?',`<form class="editor-form"><p class="muted">После отмены места снова появятся в расписании, если сеанс открыт для записи.</p>${formEnd('Да, отменить запись')}
-    <button type="button" class="button button--outline" id="keep-booking">Сохранить запись</button></form>`);
+    <button type="button" class="button button--outline" id="keep-booking">Сохранить запись</button></form>`,'#keep-booking');
   $('#keep-booking').onclick = ()=>dialog.close();
   formHandler(async ()=>{
     await api(`${admin?'/admin':''}/bookings/${id}/cancel`,post());
     dialog.close();
     if ($('#ticket')) { location.reload(); return; }
+    if ($('#account-workspace')) { location.assign('/account/history#booking-'+id); return; }
     toast('Бронирование отменено.');
     await route();
   });
 }
-const pageHeading = (title,subtitle,actions) => `<div class="section__heading"><div><div class="eyebrow">AQUAPOOL</div><h1>${title}</h1><p>${escape(subtitle)}</p></div></div><div class="account__actions account__tabs">${actions}<button class="button button--outline" type="button" id="logout">Выйти</button></div>`;
-const toggle = (label,destination) => `<a class="button button--outline" href="${destination}">${label}</a>`;
-function renderAccount(items) {
-  const upcoming = (item)=>item.status==='confirmed' && future(item.start);
-  const selection = items.filter(item=>state.accountTab==='upcoming'?upcoming(item):!upcoming(item));
-  if (state.accountTab==='upcoming') selection.reverse();
-  $('#private-page').innerHTML = pageHeading('Мои бронирования',state.user.name,toggle('Записаться','/book')+(state.user.role==='admin'?toggle('Администрирование','/admin'):'')) +
-    `<div class="tabs account__tabs"><a href="/account" aria-current="${state.accountTab==='upcoming'?'page':'false'}">Предстоящие</a><a href="/account/history" aria-current="${state.accountTab==='past'?'page':'false'}">История</a></div>
-     <div class="records">${records(selection)}</div>`;
+function adminId(value) {
+  const id=Number(value);
+  return Number.isInteger(id) && id>0 && id<=2147483647 ? id : 0;
 }
+function adminUrl(path,values={}) {
+  const query=new URLSearchParams(Object.entries(values).filter(([,value])=>value)).toString();
+  return '/admin/'+path+(query?'?'+query:'');
+}
+function adminPoolFilter(pools) {
+  return `<label>Бассейн<select id="admin-pool" name="pool"><option value="">Все бассейны</option>${pools.map(pool=>
+    `<option value="${pool.id}" ${pool.id===adminFilters.poolId?'selected':''}>${escape(pool.name)}</option>`).join('')}</select></label>`;
+}
+function adminPeriodInputs(from=adminFilters.from,to=adminFilters.to,required=false) {
+  const fields=required?'required':'';
+  return `<label>Период с<input type="date" id="admin-from" name="from" value="${from}" ${fields}></label>
+    <label>Период по<input type="date" id="admin-to" name="to" value="${to}" ${fields}></label>`;
+}
+function adminSlot(item,preview=false) {
+  const day=asLocalInput(item.start).slice(0,10);
+  const isFuture=future(item.start);
+  const label=!isFuture?'Прошёл':!item.active?'Закрыт':!item.service_active?'Услуга скрыта':'Открыт';
+  const time=preview?`${sessionDate(item.start)} · ${sessionTime(item.start)}`:sessionTime(item.start);
+  const actions=preview
+    ? `<a class="button button--outline" href="${escape(adminUrl('schedule',{date:day,pool:item.pool_id}))}">К расписанию</a>`
+    : isFuture?`<button class="button button--outline" type="button" data-edit-slot="${item.id}">Изменить</button>
+      ${item.has_history?'':`<button class="button button--danger" type="button" data-remove-slot="${item.id}">Удалить</button>`}`:'';
+  return `<article class="panel admin-slot">
+    <div><div class="admin-slot__time">${time} <span class="status ${label==='Открыт'?'':'status--past'}">${label}</span></div>
+      <h3>${escape(item.name)}</h3>${item.pool_name?`<p class="muted">${escape(item.pool_name)}</p>`:''}</div>
+    <div class="admin-slot__capacity"><span>Мест занято: <strong>${item.reserved} из ${item.capacity}</strong></span>
+      <meter aria-label="Занято мест" value="${item.reserved}" max="${item.capacity}"></meter></div>
+    ${actions?`<div class="records__actions">${actions}</div>`:''}
+  </article>`;
+}
+function renderDashboard({period,pools,stats,workload,slots,bookings}) {
+  const periodQuery={from:period.from,to:period.to};
+  const statsItems=[['Сеансы',stats.sessions],['Места по записям',`${stats.reserved} из ${stats.capacity}`],
+    ['Подтверждённые записи',stats.confirmed],['Сумма по записям',money(stats.total)]];
+  return `<form class="panel admin-toolbar" id="admin-period" aria-label="Период сводки">
+    ${adminPeriodInputs(period.from,period.to,true)}${adminPoolFilter(pools)}
+    <button class="button button--primary" type="submit">Показать</button><p class="form__error admin-toolbar__error" role="alert" hidden></p>
+  </form>
+  <div class="admin-overview-stats">${statsItems.map(([label,value])=>
+    `<div class="panel"><strong>${value}</strong><span class="muted">${label}</span></div>`).join('')}</div>
+  <div class="admin-dashboard-grid">
+    <section class="panel admin-workload" id="admin-workload" aria-labelledby="admin-workload-title">
+      <h2 id="admin-workload-title">Загрузка бассейнов</h2>
+      ${workload.map(item=>`<div class="admin-workload__row"><strong>${escape(item.pool_name || 'Без бассейна')}</strong>
+        <meter aria-label="Занято мест" value="${item.reserved}" max="${item.capacity}"></meter>
+        <span class="muted">${item.reserved} из ${item.capacity} мест · Сеансов: ${item.sessions}</span></div>`).join('') || '<p class="muted">За этот период сеансов нет.</p>'}
+    </section>
+    <section class="panel admin-lookup" aria-labelledby="admin-lookup-title">
+      <h2 id="admin-lookup-title">Найти запись</h2>
+      <form action="/admin/bookings" id="admin-quick-search" class="admin-lookup__form">
+        <label>Код, имя или email<input type="search" name="q" maxlength="120" required></label>
+        <button class="button button--primary" type="submit">Искать</button>
+      </form>
+    </section>
+  </div>
+  <section class="admin-section" id="admin-upcoming" aria-labelledby="admin-upcoming-title">
+    <div class="admin-section__heading"><h2 id="admin-upcoming-title">Ближайшие сеансы</h2>
+      <a class="button button--outline" href="${escape(adminUrl('schedule',{date:period.from,pool:adminFilters.poolId}))}">Открыть расписание</a></div>
+    <div class="records">${slots.map(item=>adminSlot(item,true)).join('') || '<div class="panel muted">Предстоящих сеансов в выбранном периоде нет.</div>'}</div>
+  </section>
+  <section class="admin-section" aria-labelledby="admin-period-records-title">
+    <div class="admin-section__heading"><h2 id="admin-period-records-title">Записи за период</h2>
+      <a class="button button--outline" href="${escape(adminUrl('bookings',{...periodQuery,pool:adminFilters.poolId}))}">Все записи за период</a></div>
+    <p class="muted admin-section__description">Записей: ${stats.bookings} · Посетителей: ${stats.visitors} · Отменено: ${stats.cancelled}</p>
+    <div class="records" id="admin-period-records">${records(bookings,true)}</div>
+  </section>`;
+}
+function selectableServices(services) {
+  return services.filter(service=>service.active && (!adminFilters.poolId || service.pool_id===adminFilters.poolId));
+}
+function renderSchedule({date,slots,services,pools}) {
+  const canAdd=selectableServices(services).length>0;
+  return `<form class="panel admin-toolbar" id="admin-schedule-filters" aria-label="Фильтры расписания">
+    <label>Дата расписания<input type="date" id="admin-date" name="date" value="${date}" required></label>
+    ${adminPoolFilter(pools)}<button class="button button--primary" type="button" data-edit-slot="0" ${canAdd?'':'disabled'}>Добавить сеанс</button>
+  </form>
+  ${canAdd?'':'<p class="admin-section__description muted">Для нового сеанса нужна активная услуга в выбранном бассейне. <a class="button-link" href="/admin/services">Открыть услуги</a></p>'}
+  <div class="records">${slots.map(item=>adminSlot(item)).join('') || '<div class="panel muted">На эту дату сеансов нет.</div>'}</div>`;
+}
+function renderAdminCatalog({services}) {
+  return `<div class="admin-section__heading"><button class="button button--primary" type="button" data-edit-service="0">Добавить услугу</button></div>
+    <div class="records">${services.map(item=>`<article class="panel records__item"><div>
+      <span class="status ${item.active?'':'status--past'}">${item.active?'На сайте':'Скрыта'}</span>
+      <h3>${escape(item.name)}</h3><p class="muted">${money(item.price)} · ${item.duration} мин${item.pool_name?' · '+escape(item.pool_name):''}</p>
+      <p class="muted">${adminFormats[item.format] || adminFormats.other}</p></div>
+      <button class="button button--outline" type="button" data-edit-service="${item.id}">Изменить</button></article>`).join('') || '<div class="panel muted">Услуг пока нет.</div>'}</div>`;
+}
+function renderAdminMetrics(serviceMetrics) {
+  const peak=Math.max(1,...serviceMetrics.map(item=>item.visitors));
+  return `<section class="panel admin-workload"><h2>Посетители по услугам</h2><p class="muted">Статистика за всё время. Посетители считаются по подтверждённым записям.</p>
+    ${serviceMetrics.map(item=>`<div class="admin-workload__row"><strong>${escape(item.name)}</strong>
+      <meter aria-label="Посетители, ${escape(item.name)}" value="${item.visitors}" max="${peak}"></meter>
+      <span class="muted">Посетителей: ${item.visitors} · Записей: ${item.bookings} · Сеансов: ${item.sessions}</span></div>`).join('') || '<p class="muted">Услуг пока нет.</p>'}</section>`;
+}
+function renderRecordsView({pools}) {
+  return `<form class="panel admin-toolbar admin-toolbar--records" id="admin-record-filters" aria-label="Поиск и фильтры записей">
+    <label>Найти запись<input id="admin-search" name="q" type="search" maxlength="120" value="${escape(adminFilters.query)}" placeholder="Код, имя, email или услуга"></label>
+    <label>Статус<select id="admin-status" name="status"><option value="">Все записи</option>
+      <option value="confirmed" ${adminFilters.status==='confirmed'?'selected':''}>Подтверждённые</option>
+      <option value="cancelled" ${adminFilters.status==='cancelled'?'selected':''}>Отменённые</option></select></label>
+    ${adminPeriodInputs()}${adminPoolFilter(pools)}<button class="button button--primary" type="submit">Показать</button>
+    <p class="form__error admin-toolbar__error" role="alert" hidden></p>
+  </form><p class="admin-result-count" id="admin-count" role="status"></p><div class="records" id="admin-records"></div><div id="admin-record-pages"></div>`;
+}
+function renderRecordResults({bookings,count,page:current,pageSize}) {
+  $('#admin-count').textContent=`Найдено записей: ${count}`;
+  $('#admin-records').innerHTML=records(bookings,true);
+  const pages=Math.max(1,Math.ceil(count/pageSize));
+  $('#admin-record-pages').innerHTML=pages>1 || current>1?`<nav class="admin-pagination" aria-label="Страницы записей">
+    <button class="button button--outline" type="button" data-admin-record-page="${Math.min(current-1,pages)}" ${current===1?'disabled':''}>Назад</button>
+    <span>Страница ${current} из ${pages}</span>
+    <button class="button button--outline" type="button" data-admin-record-page="${current+1}" ${current>=pages?'disabled':''}>Дальше</button></nav>`:'';
+}
+const adminViews={dashboard:renderDashboard,schedule:renderSchedule,services:renderAdminCatalog,
+  bookings:renderRecordsView,metrics:renderAdminMetrics};
 function renderAdmin(data) {
-  const {stats,services,serviceMetrics,pools}=data;
-  const validPool=pools.some(pool=>pool.id===adminFilters.poolId);
-  if (!validPool) adminFilters.poolId=0;
-  const slots=adminFilters.poolId
-    ? data.slots.filter(slot=>services.find(service=>service.id===slot.service_id)?.pool_id===adminFilters.poolId)
-    : data.slots;
-  const metrics = [['Всего записей',stats.bookings],['Посетителей по записям',stats.visitors],['Сумма по записям',money(stats.total)],['Отменено',stats.cancelled]];
-  const overview = `<div class="admin-stats">${metrics.map(([label,value])=>`<div class="panel"><strong>${value}</strong><span class="muted">${label}</span></div>`).join('')}</div>`;
-  const peak = Math.max(1,...serviceMetrics.map(item=>item.visitors));
-  const chart = `<section class="panel"><h3>Посетители по услугам</h3><p class="muted">В статистике за всё время учитываются все записи и сеансы. Посетители считаются по подтверждённым записям.</p>
-    ${serviceMetrics.map(item=>`<div class="metrics__row"><strong>${escape(item.name)}</strong><meter aria-label="${escape(item.name)}" value="${item.visitors}" max="${peak}"></meter><span class="muted">Посетителей: ${item.visitors} · Записей: ${item.bookings} · Сеансов: ${item.sessions}</span></div>`).join('') || '<p>Услуг пока нет.</p>'}</section>`;
-  const schedule = `<div class="panel admin__filters"><label>Дата расписания<input type="date" id="admin-date" value="${state.adminDate}" required></label>
-    <label>Бассейн<select id="admin-pool"><option value="">Все бассейны</option>${pools.map(pool=>`<option value="${pool.id}" ${pool.id===adminFilters.poolId?'selected':''}>${escape(pool.name)}</option>`).join('')}</select></label>
-    <button class="button button--primary" type="button" data-edit-slot="0">Добавить сеанс</button></div>
-    <div class="records">${slots.map(item=>`<article class="panel records__item"><div><span class="status ${item.active?'':'status--past'}">${item.active?'Открыт':'Закрыт'}</span><h3>${sessionTime(item.start)} · ${escape(item.name)}</h3>${item.pool_name?`<p class="muted">${escape(item.pool_name)}</p>`: ''}<p class="muted">Мест занято: ${item.reserved} из ${item.capacity}</p></div>
-    ${future(item.start)?`<div class="records__actions"><button type="button" class="button button--outline" data-edit-slot="${item.id}">Изменить</button>${item.has_history?'':` <button type="button" class="button button--danger" data-remove-slot="${item.id}">Удалить</button>`}</div>`:''}</article>`).join('') || '<div class="panel muted">На эту дату сеансов нет.</div>'}</div>`;
-  const catalog = `<div class="admin__filters"><button class="button button--primary" type="button" data-edit-service="0">Добавить услугу</button></div><div class="records">${services.map(item=>`<article class="panel records__item"><div><span class="status ${item.active?'':'status--past'}">${item.active?'На сайте':'Скрыта'}</span><h3>${escape(item.name)}</h3><p class="muted">${money(item.price)} · ${item.duration} мин${item.pool_name?' · '+escape(item.pool_name):''}</p></div><button type="button" class="button button--outline" data-edit-service="${item.id}">Изменить</button></article>`).join('')}</div>`;
-  $('#private-page').innerHTML = pageHeading('Управление бассейном',adminLabels[state.adminTab],toggle('Личный кабинет','/account'))+overview+
-    `<div class="tabs account__tabs">${Object.entries(adminLabels).map(([key,label])=>`<a href="/admin/${key}" aria-current="${key===state.adminTab?'page':'false'}">${label}</a>`).join('')}</div>`+
-    ({schedule,services:catalog,metrics:chart,bookings:`<div class="panel admin__filters"><label>Найти запись<input id="admin-search" type="search" maxlength="120" value="${escape(adminFilters.query)}" placeholder="Номер, имя, email или услуга"></label><label>Статус<select id="admin-status"><option value="">Все записи</option><option value="confirmed" ${adminFilters.status==='confirmed'?'selected':''}>Подтверждённые</option><option value="cancelled" ${adminFilters.status==='cancelled'?'selected':''}>Отменённые</option></select></label><p class="admin__count" id="admin-count" role="status"></p></div><div class="records" id="admin-records"></div>`}[state.adminTab]);
-  if (state.adminTab==='bookings') filterAdminBookings();
+  const tab=state.adminTab;
+  if (tab==='schedule') state.adminDate=data.date;
+  const content=$('#admin-content');
+  const quickSearch=content.querySelector('#admin-quick-search');
+  const focused=document.activeElement;
+  content.innerHTML=adminViews[tab](data);
+  if (quickSearch) {
+    content.querySelector('#admin-quick-search').replaceWith(quickSearch);
+    if (quickSearch.contains(focused)) focused.focus({preventScroll:true});
+  }
+  if (tab==='bookings') renderRecordResults(data);
 }
 function editService(id) {
-  const item = state.admin.services.find(entry=>entry.id===id) || {name:'',description:'',price:'',duration:60,image:'pool',active:true};
+  const item = state.admin.services.find(entry=>entry.id===id) || {name:'',description:'',price:'',duration:60,format:'other',image:'pool',active:true};
   const options = [['pool','Крытый бассейн'],['swim','Плавание'],['family','Отдых у воды']];
   showDialog(id?'Изменить услугу':'Новая услуга',`<form class="editor-form">
     <label>Бассейн<select name="poolId" required><option value="">Выберите бассейн</option>${state.admin.pools.map(pool=>`<option value="${pool.id}" ${pool.id===item.pool_id?'selected':''}>${escape(pool.name)}</option>`).join('')}</select></label>
     <label>Название<input name="name" maxlength="100" value="${escape(item.name)}" required></label>
+    <label>Формат<select name="format" required>${Object.entries(adminFormats).map(([value,label])=>
+      `<option value="${value}" ${item.format===value?'selected':''}>${label}</option>`).join('')}</select></label>
     <label>Описание<textarea name="description" rows="3" maxlength="500" required>${escape(item.description)}</textarea></label>
     <label>Цена за посетителя, ₸<input type="number" name="price" min="0" max="10000000" value="${item.price}" required></label>
     <label>Длительность, мин<input type="number" name="duration" min="5" max="720" value="${item.duration}" required></label>
@@ -281,20 +411,23 @@ function editService(id) {
 }
 function editSlot(id) {
   const item = state.admin.slots.find(entry=>entry.id===id);
-  const defaultService=state.admin.services.find(service=>
-    service.active && (!adminFilters.poolId || service.pool_id===adminFilters.poolId)
-  );
-  const selectedService=item?.service_id || defaultService?.id;
+  const services=item?state.admin.services:selectableServices(state.admin.services);
+  const selectedService=item?.service_id || services[0]?.id;
+  const reserved=item?.reserved || 0;
   const localNow=new Date(Date.now()+18_000_000).toISOString().slice(0,16);
   const nextHour=new Date(Date.now()+18_000_000+3_600_000).toISOString().slice(0,13)+':00';
   const defaultStart=state.adminDate>localNow.slice(0,10)?state.adminDate+'T09:00':nextHour;
+  const start=item?asLocalInput(item.start):defaultStart;
+  const policy=reserved?`Дата, время и услуга закреплены подтверждёнными записями. Вместимость можно изменить, оставив не менее ${reserved} мест. Закрытие остановит новые записи, а действующие сохранятся.`:
+    item?.has_history?'Услуга закреплена историей бронирований. Время нового сеанса можно изменить.':'';
   showDialog(id?'Изменить сеанс':'Новый сеанс',`<form class="editor-form">
-    <label>Услуга<select name="serviceId" required ${item?.has_history?'disabled':''}>${state.admin.services.map(product=>`<option value="${product.id}" ${selectedService===product.id?'selected':''}>${escape(product.name)}${product.pool_name?' · '+escape(product.pool_name):''}</option>`).join('')}</select></label>
-    ${item?.has_history?'<p class="muted editor-form__hint">У сеанса есть история записей. Можно изменить время и вместимость с учётом подтверждённых записей.</p>':''}
-    <label>Дата и время (UTC+5)<input type="datetime-local" name="start" min="${localNow}" required value="${item?asLocalInput(item.start):defaultStart}"></label>
-    <label>Вместимость<input type="number" name="capacity" min="1" max="500" value="${item?.capacity || 8}" required></label>
+    ${policy?`<p class="muted editor-form__hint">${policy}</p>`:''}
+    <label>Услуга<select name="serviceId" required ${item?.has_history?'disabled':''}>${services.map(product=>`<option value="${product.id}" ${selectedService===product.id?'selected':''}>${escape(product.name)}${product.pool_name?' · '+escape(product.pool_name):''}</option>`).join('')}</select></label>
+    <label>Дата и время (UTC+5)<input type="datetime-local" name="start" min="${localNow}" required value="${start}" ${reserved?'disabled':''}></label>
+    <label>Вместимость<input type="number" name="capacity" min="${Math.max(1,reserved)}" max="500" value="${item?.capacity || 8}" required></label>
     <label class="editor-form__check"><input type="checkbox" name="active" ${item?.active===false?'':'checked'}>Открыть для бронирования</label>${formEnd('Сохранить сеанс')}</form>`);
-  formHandler(async (data)=>saveAdmin('slots',id,{...data,serviceId:Number(data.serviceId || selectedService),capacity:Number(data.capacity),active:!!data.active}));
+  formHandler(async (data)=>saveAdmin('slots',id,{start:data.start || start,
+    serviceId:Number(data.serviceId || selectedService),capacity:Number(data.capacity),active:!!data.active}));
 }
 async function saveAdmin(path,id,body) {
   await api('/admin/'+path+(id?'/'+id:''),{...post(body),method:id?'PUT':'POST'});
@@ -306,33 +439,56 @@ async function saveAdmin(path,id,body) {
   toast('Изменения сохранены.');
   await route();
 }
-async function route() {
-  if (!page) return;
+function adminRequestPath() {
+  const {from,to,poolId:pool,query,status,page:current}=adminFilters;
+  if (state.adminTab==='dashboard') return adminUrl('dashboard',{from,to,pool});
+  if (state.adminTab==='schedule') return adminUrl('schedule',{date:state.adminDate,pool});
+  if (state.adminTab==='bookings') return adminUrl('records',{from,to,pool,q:query.trim(),status,page:current>1?current:0});
+  return adminUrl(state.adminTab==='services'?'catalog':'metrics');
+}
+async function route(recordsOnly=false) {
+  if (!adminPage) return;
   const request = ++pageRequest;
+  const partial=recordsOnly && state.adminTab==='bookings' && $('#admin-records');
   page.setAttribute('aria-busy','true');
   try {
-    const data = await api(adminPage?'/admin?date='+encodeURIComponent(state.adminDate):'/bookings');
+    const data=await api(adminRequestPath());
     if (request!==pageRequest) return;
-    if (adminPage) { state.admin=data; renderAdmin(data); }
-    else renderAccount(data);
+    state.admin=data;
+    if (partial) renderRecordResults(data);
+    else renderAdmin(data);
   } catch (error) {
     if (request!==pageRequest) return;
     if (error.status===401) return loginForBooking();
-    page.innerHTML='<h1>Не удалось загрузить страницу</h1><p class="form__error" role="alert">'+escape(error.message)+'</p><button type="button" class="button button--outline" id="retry-page">Повторить</button>';
+    const message=`<p class="form__error" role="alert">${escape(error.message)}</p><button type="button" class="button button--outline" id="retry-page">Повторить</button>`;
+    if (partial) partial.innerHTML=message;
+    else $('#admin-content').innerHTML=`<div class="panel"><h2>Не удалось загрузить данные</h2>${message}</div>`;
   } finally {
     if (request===pageRequest) page.removeAttribute('aria-busy');
   }
 }
-function filterAdminBookings() {
-  const q=adminFilters.query.trim().toLowerCase();
-  const status=adminFilters.status;
-  const all=state.admin.bookings;
-  const results=all.filter(item=>
-    (!status || item.status===status) &&
-    [item.code,item.name,item.email,item.service,item.pool_name].some(value=>value?.toLowerCase().includes(q))
-  );
-  $('#admin-count').textContent=`Найдено ${results.length} из ${all.length}`;
-  $('#admin-records').innerHTML=records(results,true);
+function showRecordPage(current) {
+  clearTimeout(adminSearchTimer);
+  adminFilters.page=current;
+  updateQuery('page',current>1?current:0);
+  route(true);
+}
+function applyAdminFilters(form) {
+  const {from,to,pool,q,status}=Object.fromEntries(new FormData(form));
+  const error=form.querySelector('.form__error');
+  error.hidden=true;
+  if (from && to && from>to) {
+    error.textContent='Дата окончания должна быть не раньше даты начала.';
+    error.hidden=false;
+    return;
+  }
+  Object.assign(adminFilters,{from,to,poolId:adminId(pool)});
+  for (const [key,value] of Object.entries({from,to,pool:adminFilters.poolId})) updateQuery(key,value);
+  if (state.adminTab==='dashboard') return route();
+  Object.assign(adminFilters,{query:q,status});
+  updateQuery('q',q.trim());
+  updateQuery('status',status);
+  showRecordPage(1);
 }
 function updateQuery(key,value) {
   const url=new URL(location.href);
@@ -351,7 +507,7 @@ function selectDate(day,syncUrl=true) {
   state.week=Math.floor((Date.parse(day)-Date.parse(state.today))/604800000);
   if (syncUrl) updateQuery('date',day);
   renderDates();
-  loadSlots();
+  loadSlots(!syncUrl);
   return true;
 }
 const selectService = (id) => {
@@ -385,8 +541,9 @@ document.addEventListener('click',async (event)=>{
   if (data.cancel) cancel(Number(data.cancel),data.admin==='true');
   if (data.editService) editService(Number(data.editService));
   if (data.editSlot) editSlot(Number(data.editSlot));
+  if (data.adminRecordPage) showRecordPage(Number(data.adminRecordPage));
   if (data.removeSlot) {
-    showDialog('Удалить сеанс?',`<form class="editor-form"><p>Сеанс исчезнет из расписания.</p>${formEnd('Удалить сеанс')}</form>`);
+    showDialog('Удалить сеанс?',`<form class="editor-form"><p>Сеанс исчезнет из расписания.</p>${formEnd('Удалить сеанс')}</form>`,'#close-dialog');
     formHandler(async ()=>{
       await api('/admin/slots/'+data.removeSlot,{method:'DELETE'});
       dialog.close();
@@ -396,8 +553,8 @@ document.addEventListener('click',async (event)=>{
   }
   if (button.id==='close-dialog') dialog.close();
   if (button.id==='book') review();
-  if (button.id==='retry') loadSlots();
-  if (button.id==='retry-page') route();
+  if (button.id==='retry') loadSlots(true);
+  if (button.id==='retry-page') route(Boolean($('#admin-records')));
   if (button.id==='prev' || button.id==='next') {
     const step=button.id==='next'?1:-1;
     selectDate(addDays(state.today,(state.week+step)*7));
@@ -413,7 +570,8 @@ document.addEventListener('input',(event)=>{
   if (event.target.id==='admin-search') {
     adminFilters.query=event.target.value;
     updateQuery('q',adminFilters.query.trim());
-    filterAdminBookings();
+    clearTimeout(adminSearchTimer);
+    adminSearchTimer=setTimeout(()=>showRecordPage(1),180);
   }
 });
 document.addEventListener('change',(event)=>{
@@ -421,7 +579,10 @@ document.addEventListener('change',(event)=>{
   if (event.target.id==='pool-picker') {
     $('#booking-feedback').textContent='';
     state.poolId=Number(event.target.value);
-    if (state.poolId && service()?.pool_id!==state.poolId) state.serviceId=state.services.find(item=>item.pool_id===state.poolId)?.id || 0;
+    if (!service() || (state.poolId && service().pool_id!==state.poolId)) {
+      state.serviceId=state.services.find(item=>!state.poolId || item.pool_id===state.poolId)?.id || 0;
+    }
+    updateQuery('pool',String(state.poolId));
     updateQuery('service',state.serviceId);
     renderServices();
     loadSlots();
@@ -429,19 +590,24 @@ document.addEventListener('change',(event)=>{
   if (event.target.id==='admin-status') {
     adminFilters.status=event.target.value;
     updateQuery('status',adminFilters.status);
-    filterAdminBookings();
+    showRecordPage(1);
   }
-  if (event.target.id==='admin-pool') {
-    adminFilters.poolId=Number(event.target.value);
+  if (event.target.id==='admin-pool' && state.adminTab!=='dashboard') {
+    adminFilters.poolId=adminId(event.target.value);
     updateQuery('pool',adminFilters.poolId);
-    renderAdmin(state.admin);
-    restoreFocus('#admin-pool');
+    if (state.adminTab==='bookings') showRecordPage(1);
+    else route().then(()=>restoreFocus('#admin-pool'));
   }
-  if (event.target.id==='admin-date' && event.target.value) {
+  if (event.target.id==='admin-date' && validDate(event.target.value)) {
     state.adminDate=event.target.value;
     updateQuery('date',state.adminDate);
-    route();
+    route().then(()=>restoreFocus('#admin-date'));
   }
+});
+document.addEventListener('submit',(event)=>{
+  if (!['admin-period','admin-record-filters'].includes(event.target.id)) return;
+  event.preventDefault();
+  applyAdminFilters(event.target);
 });
 try {
   if (schedule) {
@@ -450,24 +616,23 @@ try {
     state.today=schedule.dataset.today;
     state.serviceId=Number(schedule.dataset.service);
     state.services=JSON.parse(schedule.dataset.services);
-    state.poolId=service()?.pool_id || 0;
-    $('#pool-picker').disabled=state.services.length===0;
+    state.poolId=Number(schedule.dataset.pool);
+    state.slotId=Number(params.get('slot')) || 0;
+    state.quantity=Math.min(20,Math.max(1,Math.trunc(Number(params.get('visitors'))) || 1));
+    $('#pool-picker').disabled=$('#pool-picker').options.length<=1;
     for (const button of $('#service-tabs').children) button.disabled=false;
     if (!selectDate(params.get('date'),false)) selectDate(state.today,false);
     window.addEventListener('pageshow',(event)=>{
       if (event.persisted) loadSlots(true);
     });
-  } else if (page) {
-    const {user,today}=await api('/me');
-    if (!user) loginForBooking();
-    else {
-      const date=params.get('date');
-      Object.assign(state,{user,adminDate:validDate(date)?date:today,accountTab:location.pathname.endsWith('/history')?'past':'upcoming',adminTab:workspace});
-      route();
-    }
+  } else if (adminPage) {
+    const date=params.get('date');
+    Object.assign(state,{adminDate:validDate(date)?date:'',adminTab:workspace});
+    if (adminFilters.from && adminFilters.to && adminFilters.from>adminFilters.to) adminFilters.to=adminFilters.from;
+    route();
   }
 } catch (error) {
-  const container=schedule?$('#slots'):page;
+  const container=schedule?$('#slots'):$('#admin-content');
   container?.removeAttribute('aria-busy');
   if (container) container.innerHTML=`<p role="alert">${escape(error.message)} <a href="" class="button-link">Обновить страницу</a></p>`;
 }

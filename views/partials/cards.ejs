@@ -7,9 +7,10 @@
         <span class="service-card__duration"><%= item.duration %> мин</span>
       </div>
       <div class="service-card__body">
-        <h2><a href="/services/<%= item.id %>"><%= item.name %></a></h2>
+        <% if (inPool) { %><h3><a href="/services/<%= item.id %>"><%= item.name %></a></h3><% } else { %><h2><a href="/services/<%= item.id %>"><%= item.name %></a></h2><% } %>
+        <% if (serviceFormats[item.format]!==item.name) { %><p class="service-card__format"><%= serviceFormats[item.format] %></p><% } %>
         <p><%= item.description %></p>
-        <% if (item.pool_name) { %><p class="service-card__location"><strong><%= item.pool_name %></strong><br><%= item.pool_address %></p><% } %>
+        <% if (!inPool && item.pool_slug) { %><p class="service-card__location"><a class="venue-link" href="/pools/<%= item.pool_slug %>"><%= item.pool_name %></a><br><%= item.pool_address %></p><% } %>
         <div class="service-card__bottom"><span><strong><%= money(item.price) %></strong> <small class="muted">за человека</small></span><a class="button button--outline" href="/book?service=<%= item.id %>">Выбрать время</a></div>
       </div>
     </article>

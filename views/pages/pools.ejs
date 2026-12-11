@@ -1,10 +1,12 @@
 <section class="wrap section">
-  <div class="page-heading"><div class="eyebrow">АЛМАТЫ</div><h1>Бассейны города</h1><p>Выберите район и откройте занятия на площадке.</p></div>
-  <div class="catalog__cards">
+  <div class="page-heading"><h1>Бассейны Алматы</h1><p>Сравните адреса и стоимость занятий на площадках.</p></div>
+  <div class="catalog__cards venue-grid">
     <% for (const pool of pools) { %><article class="panel location-card">
-      <span class="eyebrow"><%= pool.district %></span><h2><%= pool.name %></h2>
-      <p class="muted"><%= pool.address %></p>
-      <div class="account__actions"><a class="button button--primary" href="/services?pool=<%= pool.id %>">Посмотреть занятия</a></div>
+      <p class="venue-district"><%= pool.district %></p>
+      <h2><a href="/pools/<%= pool.slug %>"><%= pool.name %></a></h2>
+      <p class="venue-address"><%= pool.address %></p>
+      <% if (prices.has(pool.id)) { %><p class="venue-price">от <strong><%= money(prices.get(pool.id)) %></strong> за человека</p><% } %>
+      <div class="account__actions"><a class="button button--outline" href="/services?pool=<%= pool.id %>">Посмотреть занятия</a></div>
     </article><% } %>
     <% if (!pools.length) { %><p class="muted">Площадки пока не добавлены.</p><% } %>
   </div>

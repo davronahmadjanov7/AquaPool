@@ -1,0 +1,37 @@
+<section class="wrap section account" id="account-workspace">
+  <div class="section__heading">
+    <div><h1>Мои бронирования</h1><p><%= user.name %></p></div>
+    <div class="account__actions">
+      <% if (user.role==='admin') { %><a class="button button--outline" href="/admin">Администрирование</a><% } %>
+      <button class="button button--outline" type="button" id="logout">Выйти</button>
+    </div>
+  </div>
+  <nav class="account__navigation" aria-label="Мои бронирования">
+    <div class="tabs">
+      <a href="/account" <%= history ? '' : 'aria-current=page' %>>Предстоящие</a>
+      <a href="/account/history" <%= history ? 'aria-current=page' : '' %>>История</a>
+    </div>
+    <a class="button button--primary" href="/book">Найти сеанс</a>
+  </nav>
+  <% if (!history && records.length) { %>
+    <section class="account__upcoming" aria-labelledby="next-visit-title">
+      <h2 id="next-visit-title">Ближайший визит</h2>
+      <%- include('../partials/account-record', {record:records[0],featured:true}) %>
+    </section>
+  <% } %>
+  <% const listed=history ? records : records.slice(1); %>
+  <% if (listed.length) { %>
+    <section class="account__upcoming" aria-labelledby="visit-list-title">
+      <h2 id="visit-list-title"><%= history ? 'Прошедшие и отменённые визиты' : 'Другие предстоящие визиты' %></h2>
+      <div class="records"><% for (const record of listed) { %><%- include('../partials/account-record',{record,featured:false}) %><% } %></div>
+    </section>
+  <% } %>
+  <% if (!records.length) { %>
+    <section class="panel account__empty">
+      <h2><%= history ? 'История пока пуста' : 'Предстоящих визитов пока нет' %></h2>
+      <p class="muted"><%= history ? 'Здесь появятся завершённые и отменённые записи.' : 'Выберите бассейн и занятие, чтобы спланировать посещение.' %></p>
+      <% if (!history) { %><a class="text-link" href="/pools">Посмотреть бассейны</a><% } %>
+    </section>
+  <% } %>
+  <noscript><p>Для отмены записи и выхода из аккаунта включите JavaScript.</p></noscript>
+</section>

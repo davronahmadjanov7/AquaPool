@@ -2,9 +2,14 @@ import {dayRange,now,utc} from './time.mjs';
 import {problem} from '../http/problem.mjs';
 
 export const booked = "COALESCE((SELECT SUM(quantity)::integer FROM bookings WHERE slot_id=slots.id AND status='confirmed'),0)";
-const offers = 'SELECT services.*,pools.name AS pool_name,pools.address AS pool_address,pools.district,pools.website FROM services LEFT JOIN pools ON pools.id=services.pool_id';
+export const serviceFormats = Object.freeze({
+  free:'Свободное плавание',family:'Семейное плавание',coached:'С тренером',fitness:'Фитнес в воде',other:'Другой формат'
+});
+const offers = 'SELECT services.*,pools.slug AS pool_slug,pools.name AS pool_name,pools.address AS pool_address,pools.district,pools.website FROM services LEFT JOIN pools ON pools.id=services.pool_id';
 export const publicServices = db => db.rows(offers+' WHERE services.active ORDER BY services.id');
+export const adminServices = db => db.rows(offers+' ORDER BY services.id');
 export const publicPools = db => db.rows('SELECT * FROM pools ORDER BY id');
+export const publicPool = (db,slug) => db.one('SELECT * FROM pools WHERE slug=$1',slug);
 export const publicSlots = (db,service,day) => db.rows(
   `WITH calendar AS (
      SELECT slots.*,GREATEST(capacity-${booked},0) AS seats
@@ -19,7 +24,7 @@ export const publicSlots = (db,service,day) => db.rows(
 );
 export async function adminOverview(db,day) {
   const [services,slots,bookings,stats,metrics,pools] = await Promise.all([
-    db.rows(offers+' ORDER BY services.id'),
+    adminServices(db),
     db.rows(`SELECT slots.*,services.name,pools.name AS pool_name,${booked} AS reserved,EXISTS(SELECT 1 FROM bookings WHERE slot_id=slots.id) AS has_history FROM slots INNER JOIN services ON services.id=service_id LEFT JOIN pools ON pools.id=services.pool_id WHERE start >= $1 AND start < $2 ORDER BY start`,...dayRange(day)),
     db.rows('SELECT bookings.*,users.name,users.email FROM bookings INNER JOIN users ON users.id=user_id ORDER BY bookings.id DESC'),
     db.one(`SELECT COUNT(*)::integer AS bookings,
@@ -31,17 +36,17 @@ export async function adminOverview(db,day) {
   ]);
   return {services,slots,bookings,stats,serviceMetrics:metrics,pools};
 }
-export async function saveService(db,id,{name,description,price,duration,image,active,poolId}) {
+export async function saveService(db,id,{name,description,price,duration,image,active,poolId,format}) {
   const params = [name,description,price,duration,image,active,poolId];
   if (!await db.one('SELECT id FROM pools WHERE id=$1',poolId)) throw problem(400,'Выберите бассейн.');
-  if (!id) return db.one('INSERT INTO services(name,description,price,duration,image,active,pool_id) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id',...params);
+  if (!id) return db.one('INSERT INTO services(name,description,price,duration,image,active,pool_id,format) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',...params,format ?? 'other');
   return db.transaction(async tx=>{
     const current=await tx.one('SELECT pool_id FROM services WHERE id=$1 FOR UPDATE',id);
     if (!current) throw problem(404,'Услуга не найдена.');
     if (current.pool_id && current.pool_id!==poolId && await tx.one("SELECT 1 FROM bookings JOIN slots ON slots.id=bookings.slot_id WHERE slots.service_id=$1 AND bookings.start>$2 AND bookings.status='confirmed' LIMIT 1",id,now())) {
       throw problem(409,'Нельзя изменить бассейн услуги с предстоящими записями.');
     }
-    return tx.one('UPDATE services SET name=$1,description=$2,price=$3,duration=$4,image=$5,active=$6,pool_id=$7 WHERE id=$8 RETURNING id',...params,id);
+    return tx.one('UPDATE services SET name=$1,description=$2,price=$3,duration=$4,image=$5,active=$6,pool_id=$7,format=COALESCE($8,format) WHERE id=$9 RETURNING id',...params,format ?? null,id);
   });
 }
 export async function saveSlot(db,id,{serviceId,start,capacity,active}) {

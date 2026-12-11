@@ -11,14 +11,14 @@ const pools = [
   ['almaly','Almaly Fitness','Медеуский район','ул. Керей-Жанибек хандар, 103Б','https://almalyfitness.kz/']
 ];
 const examples = [
-  ['Свободное плавание','Самостоятельное плавание на дорожке в удобном темпе.',2500,60,0,'swim',['08:00','10:00','12:00','14:00','16:00','18:00','20:00']],
-  ['Семейное плавание','Сеанс для взрослых и детей, чтобы провести время вместе.',3500,60,1,'family',['10:30','13:30','17:30']],
-  ['Аквааэробика','Групповая тренировка в воде под руководством инструктора.',4000,45,2,'pool',['09:00','15:00','19:00']],
-  [coachingName,'Персональная тренировка с разбором техники и упражнениями под ваш уровень.',8500,45,0,'swim',coachingTimes,1],
-  ['Детское плавание с тренером','Занятие в небольшой группе. Тренер помогает освоиться в воде и научиться плавать.',5500,45,1,'swim',['09:30','16:30'],5],
-  ['Плавание для начинающих','Групповое занятие с тренером по дыханию, скольжению и базовым движениям.',5000,60,2,'swim',['11:30','17:30'],6],
-  ['Свободное плавание','Самостоятельное плавание в удобном темпе.',3000,60,1,'pool',['08:30','12:30','19:30']],
-  ['Техника кроля','Тренировка в небольшой группе для тех, кто уже умеет плавать.',6500,60,2,'swim',['10:30','18:30'],5]
+  ['Свободное плавание','Самостоятельное плавание на дорожке в удобном темпе.',2500,60,0,'swim','free',['08:00','10:00','12:00','14:00','16:00','18:00','20:00']],
+  ['Семейное плавание','Сеанс для взрослых и детей, чтобы провести время вместе.',3500,60,1,'family','family',['10:30','13:30','17:30']],
+  ['Аквааэробика','Групповая тренировка в воде под руководством инструктора.',4000,45,2,'pool','fitness',['09:00','15:00','19:00']],
+  [coachingName,'Персональная тренировка с разбором техники и упражнениями под ваш уровень.',8500,45,0,'swim','coached',coachingTimes,1],
+  ['Детское плавание с тренером','Занятие в небольшой группе. Тренер помогает освоиться в воде и научиться плавать.',5500,45,1,'swim','coached',['09:30','16:30'],5],
+  ['Плавание для начинающих','Групповое занятие с тренером по дыханию, скольжению и базовым движениям.',5000,60,2,'swim','coached',['11:30','17:30'],6],
+  ['Свободное плавание','Самостоятельное плавание в удобном темпе.',3000,60,1,'pool','free',['08:30','12:30','19:30']],
+  ['Техника кроля','Тренировка в небольшой группе для тех, кто уже умеет плавать.',6500,60,2,'swim','coached',['10:30','18:30'],5]
 ];
 
 export function demoEnabled() {
@@ -51,7 +51,7 @@ export async function seed(database,{demo=demoEnabled(),adminEmail=process.env.A
     const legacy = !existingDemo && await one("SELECT key FROM settings WHERE key='seed-v1'");
     const previousSchedule = recorded?.key.slice(scheduleKey.length);
     const addCoachingHours = existingDemo && !await one("SELECT key FROM settings WHERE key='almaty-coaching-hours-v1'");
-    for (const [index,[name,description,price,duration,pool,image,times,capacity]] of examples.entries()) {
+    for (const [index,[name,description,price,duration,pool,image,format,times,capacity]] of examples.entries()) {
       let service;
       let serviceEnd = previousSchedule;
       if (existingDemo) {
@@ -79,7 +79,7 @@ export async function seed(database,{demo=demoEnabled(),adminEmail=process.env.A
           const {day:lastDay} = await one("SELECT MAX((start AT TIME ZONE 'Asia/Almaty')::date)::text AS day FROM slots WHERE service_id=$1",service.id);
           serviceEnd = lastDay;
         } else {
-          service = await one('INSERT INTO services(name,description,price,duration,image,pool_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',name,description,price,duration,image,ids[pool]);
+          service = await one('INSERT INTO services(name,description,price,duration,image,pool_id,format) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id',name,description,price,duration,image,ids[pool],format);
         }
       }
       await seedSlots(query,service.id,days.filter(day=>!serviceEnd || day>serviceEnd),times,capacity);

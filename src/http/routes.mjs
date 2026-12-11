@@ -21,6 +21,10 @@ export function routes(db) {
   router.post('/bookings/:id/cancel',signedIn,id,controller.cancel);
   router.use('/admin',signedIn,admin);
   router.get('/admin',query(schemas.day),controller.overview);
+  router.get('/admin/dashboard',query(schemas.adminDashboard),controller.dashboard);
+  router.get('/admin/schedule',query(schemas.adminSchedule),controller.schedule);
+  router.get('/admin/catalog',controller.catalog);
+  router.get('/admin/records',query(schemas.adminRecords),controller.records);
   router.get('/admin/metrics',controller.metrics);
   router.post('/admin/services',body(schemas.service),controller.saveService);
   router.put('/admin/services/:id',id,body(schemas.service),controller.saveService);

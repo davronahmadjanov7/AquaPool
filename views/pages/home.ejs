@@ -17,13 +17,16 @@
     <img src="/pool.webp" srcset="/pool-small.webp 640w, /pool.webp 1200w" sizes="(min-width: 1240px) 650px, (min-width: 760px) 52vw, 100vw" width="1200" height="1600" fetchpriority="high" alt="Крытый бассейн с дорожками для плавания">
   </div>
 </section>
-<section class="wrap section home-guide">
-  <div class="page-heading">
-    <h2>Спланируйте визит</h2>
+<section class="wrap section" aria-labelledby="home-activities">
+  <div class="section__heading">
+    <div><h2 id="home-activities">Подберите занятие</h2><p>Сравните предложения бассейнов по формату и цене.</p></div>
+    <a class="button button--outline" href="/services">Все занятия</a>
   </div>
-  <div class="home-guide__grid">
-    <a href="/pools" class="panel home-guide__card"><h3>Выберите бассейн</h3><p>Сравните адреса площадок и доступные там занятия.</p><span aria-hidden="true">↗</span></a>
-    <a href="/services" class="panel home-guide__card"><h3>Подберите занятие</h3><p>Посмотрите стоимость и длительность для каждого формата.</p><span aria-hidden="true">↗</span></a>
-    <a href="/visit" class="panel home-guide__card"><h3>Подготовьтесь к визиту</h3><p>Узнайте, что взять с собой и где найти номер записи.</p><span aria-hidden="true">↗</span></a>
-  </div>
+  <% if (availableFormats.length) { %>
+    <div class="home-formats">
+      <% for (const item of availableFormats) { %>
+        <a href="/services?format=<%= item.key %>" class="panel home-formats__card"><h3><%= item.label %></h3><p>от <%= money(item.price) %></p><span aria-hidden="true">→</span></a>
+      <% } %>
+    </div>
+  <% } %>
 </section>
