@@ -42,6 +42,17 @@ try {
   const days=user.locator('[data-day]');
   await days.first().waitFor();
   assert.equal(await days.count(),7);
+  await user.evaluate(()=>document.fonts.ready);
+  for (const width of [320,360,390,530,531,620,920,1440]) {
+    await user.setViewportSize({width,height:844});
+    const fits=await days.evaluateAll(buttons=>buttons.every(button=>{
+      const label=button.querySelector('small');
+      return label.offsetHeight<=Math.ceil(parseFloat(getComputedStyle(label).lineHeight)) &&
+        label.offsetWidth<=button.clientWidth && button.clientWidth>=24;
+    }));
+    assert.ok(fits,'Подписи дней должны помещаться в одну строку при ширине '+width);
+  }
+  await user.setViewportSize({width:390,height:844});
   for (const day of await days.all()) {
     const shown=(await day.innerText()).replace(/\s+/g,' ').trim();
     assert.ok((await day.getAttribute('aria-label')).startsWith(shown),shown);

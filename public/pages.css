@@ -80,7 +80,8 @@
 .calendar__days button:hover,.schedule__time:not(:disabled):hover { border-color: var(--brand); background: var(--tint); }
 .calendar__days button[aria-pressed=true] { background: var(--brand); color: #fff; border-color: var(--brand); }
 .calendar__days button[aria-pressed=true] small { color: #fff; }
-.calendar__day--today small { font-size: clamp(8px,2.7vw,11px); }
+.calendar__days:has(.calendar__day--today) { grid-template-columns: minmax(max-content,1fr) repeat(6,minmax(0,1fr)); }
+.calendar__day--today small { white-space: nowrap; }
 .schedule__times { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; min-height: 67px; }
 .schedule__message { grid-column: 1/-1; color: var(--muted); align-self: start; padding: 12px 0; }
 .schedule__time { min-height: 61px; text-align: center; }
