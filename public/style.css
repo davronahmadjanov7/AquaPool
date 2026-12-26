@@ -45,7 +45,12 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; line-height: 1.55; }
-main { flex: 1; }
+main { flex: 1; min-width: 0; }
+main, dialog { overflow-wrap: anywhere; }
+.section__heading > div, .offer > div, .service-card__body, .tabs button { min-width: 0; max-width: 100%; }
+.booking__policy, .field-hint { margin-top: 10px; font-size: 13px; font-weight: 500; }
+.field-hint { margin-top: 0; }
+input[aria-invalid=true] { border-color: var(--danger); }
 main:focus { outline: none; }
 h1,h2,h3,p,dl,dd { margin: 0; }
 h1,h2,h3 { line-height: 1.12; letter-spacing: -.035em; font-weight: 800; overflow-wrap: anywhere; }

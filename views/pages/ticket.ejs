@@ -9,6 +9,7 @@
     <div class="ticket__body">
       <dl class="offer__facts">
         <div><dt>Дата и время</dt><dd><time datetime="<%= record.start %>Z"><%= formatVisit(record.start) %></time></dd></div>
+        <div><dt>Длительность</dt><dd><%= record.duration %> мин</dd></div>
         <div><dt>Посетители</dt><dd><%= record.quantity %></dd></div>
         <div><dt>Стоимость</dt><dd><%= money(record.total) %></dd></div>
       </dl>

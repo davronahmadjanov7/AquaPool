@@ -6,7 +6,13 @@
         <input type="hidden" name="next" value="<%= nextPath %>">
         <% if (isRegister) { %><label>Ваше имя<input name="name" autocomplete="name" value="<%= name %>" maxlength="80" required></label><label>Ваш адрес<input name="address" autocomplete="street-address" value="<%= address %>" minlength="5" maxlength="180" placeholder="Улица, дом" required></label><% } %>
         <label>Email<input name="email" type="email" autocomplete="email" value="<%= email %>" maxlength="254" required></label>
-        <label>Пароль<input name="password" type="password" autocomplete="<%= isRegister?'new-password':'current-password' %>" <%= isRegister?'minlength="8"':'' %> maxlength="128" required></label>
+        <div>
+          <label>Пароль<input id="password" name="password" type="password" autocomplete="<%= isRegister?'new-password':'current-password' %>" <% if (isRegister) { %>minlength="8" aria-describedby="password-hint password-error"<% } %> required></label>
+          <% if (isRegister) { %>
+            <span class="field-hint muted" id="password-hint">От 8 символов, до 72 байт. Например, до 36 русских букв.</span>
+            <p class="form__error" id="password-error" role="alert" hidden></p>
+          <% } %>
+        </div>
         <% if (formError) { %><p class="form__error" role="alert"><%= formError %></p><% } %>
         <button class="button button--primary" type="submit"><%= isRegister?'Зарегистрироваться':'Войти' %></button>
       </form>

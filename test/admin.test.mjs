@@ -28,12 +28,14 @@ test('admin period dashboard and record filters use the visit date in Almaty', a
   const outsideSlot=await addSlot(firstService,after+'T00:00',6);
   await addSlot(secondService,from+'T01:00',10);
   const addBooking=(code,slot,start,quantity,status)=>db.query(
-    "INSERT INTO bookings(code,user_id,slot_id,start,service,quantity,total,status) VALUES($1,$2,$3,$4,'Тренировка',$5,$6,$7)",
+    "INSERT INTO bookings(code,user_id,slot_id,start,service,quantity,total,status,duration) VALUES($1,$2,$3,$4,'Тренировка',$5,$6,$7,60)",
     [code,customer.id,slot.id,utc(start),quantity,2000*quantity,status]
   );
   await addBooking('FIRST12345',firstSlot,from+'T00:00',2,'confirmed');
   await addBooking('LAST123456',lastSlot,to+'T23:59',3,'cancelled');
   await addBooking('AFTER12345',outsideSlot,after+'T00:00',1,'confirmed');
+  await assert.rejects(addBooking('DUPLICATE1',firstSlot,from+'T00:00',1,'confirmed'),
+    error=>error.code==='23505' && error.constraint==='bookings_active_user_slot');
 
   const app=express();
   app.use('/api',express.json(),routes(db));
@@ -65,7 +67,12 @@ test('admin period dashboard and record filters use the visit date in Almaty', a
   assert.equal((await (await get(`records?from=${from}&to=${to}&pool=${first.id}`)).json()).count,2);
   assert.equal((await (await get(`records?from=${from}&to=${to}&pool=${second.id}`)).json()).count,0);
   assert.equal((await (await get('records?q=%25')).json()).count,0);
-  assert.equal((await (await get('records?page=2')).json()).bookings.length,0);
+  const corrected=await (await get('records?page=2')).json();
+  assert.equal(corrected.page,1);
+  assert.equal(corrected.bookings.length,3);
+  const metrics=await (await get('metrics')).json();
+  assert.deepEqual(metrics.map(s=>s.pool_name),['Первый бассейн','Второй бассейн']);
+  assert.deepEqual(metrics.map(s=>[s.bookings,s.visitors]),[[3,3],[0,0]]);
 
   const schedule=await (await get(`schedule?date=${from}&pool=${first.id}`)).json();
   assert.deepEqual(schedule.slots.map(slot=>[slot.id,slot.capacity,slot.reserved]),[[firstSlot.id,5,2]]);

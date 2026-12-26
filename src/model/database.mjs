@@ -1,5 +1,6 @@
 import pg from 'pg';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
 
 function adapter(connection) {
   const query = (sql,params=[]) => connection.query(sql,params);
@@ -34,7 +35,9 @@ export async function openDatabase({connectionString=process.env.DATABASE_URL,pa
   }
   if (process.env.NODE_ENV==='production') throw new Error('В production требуется DATABASE_URL.');
   const {PGlite} = await import('@electric-sql/pglite');
-  const database = new PGlite(path===':memory:' ? undefined : path || './data/postgres');
+  const location = path===':memory:' ? undefined : resolve(path || './data/postgres');
+  if (location) await mkdir(dirname(location),{recursive:true});
+  const database = new PGlite(location);
   await database.exec(schema);
   return {...adapter(database),transaction:work=>database.transaction(tx=>work(adapter(tx))),close:()=>database.close()};
 }

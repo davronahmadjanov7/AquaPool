@@ -42,6 +42,13 @@ CREATE TABLE IF NOT EXISTS bookings (
 );
 CREATE INDEX IF NOT EXISTS bookings_slot ON bookings(slot_id,status);
 CREATE INDEX IF NOT EXISTS bookings_user ON bookings(user_id,start);
+CREATE UNIQUE INDEX IF NOT EXISTS bookings_active_user_slot
+  ON bookings(user_id,slot_id) WHERE status='confirmed';
+-- Existing tickets predate the duration snapshot. Populate it once from the service.
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS duration integer CHECK (duration BETWEEN 5 AND 720);
+UPDATE bookings b SET duration=s.duration FROM slots t JOIN services s ON s.id=t.service_id
+  WHERE b.slot_id=t.id AND b.duration IS NULL;
+ALTER TABLE bookings ALTER COLUMN duration SET NOT NULL;
 CREATE TABLE IF NOT EXISTS settings (key text PRIMARY KEY);
 
 CREATE TABLE IF NOT EXISTS pools (

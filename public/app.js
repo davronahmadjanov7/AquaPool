@@ -1,3 +1,5 @@
+import {bookingRequest} from './booking-request.js';
+
 const $ = (selector) => document.querySelector(selector);
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const money = (value) => new Intl.NumberFormat('ru-KZ').format(value) + ' ₸';
@@ -115,14 +117,16 @@ function renderDates() {
   date.disabled=false;
   $('#dates').innerHTML = Array.from({length:7},(_,index)=>{
     const day = addDays(first,index);
-    return `<button type="button" ${day>lastBookingDate?'disabled':''} data-day="${day}" class="${day===state.today?'calendar__day--today':''}" aria-label="${day===state.today?'Сегодня, ':''}${fmt(asDate(day),{weekday:'long',day:'numeric',month:'long'})}" aria-pressed="${day===state.day}"><small>${day===state.today?'Сегодня':fmt(asDate(day),{weekday:'short'})}</small><b>${Number(day.slice(-2))}</b></button>`;
+    const weekday=day===state.today?'Сегодня':fmt(asDate(day),{weekday:'short'});
+    const label=weekday+' '+fmt(asDate(day),{day:'numeric',month:'long',year:'numeric'});
+    return `<button type="button" ${day>lastBookingDate?'disabled':''} data-day="${day}" class="${day===state.today?'calendar__day--today':''}" aria-label="${label}" aria-pressed="${day===state.day}"><small>${weekday}</small> <b>${Number(day.slice(-2))}</b></button>`;
   }).join('');
 }
 const unavailableSlotLabels = {full:'Все места заняты',closed:'Запись закрыта',past:'Время прошло'};
 function renderSlots() {
   $('#slots').innerHTML = state.slots.map(item=>{
-    const available=item.status==='available';
-    const label=available?'Мест: '+item.available:unavailableSlotLabels[item.status];
+    const available=item.status==='available' && !item.overlaps_visit;
+    const label=unavailableSlotLabels[item.status] || (item.overlaps_visit?'У вас занятие':'Мест: '+item.available);
     return `<button type="button" class="schedule__time schedule__time--${item.status}" data-slot="${item.id}" aria-pressed="${item.id===state.slotId}" ${available?'':'disabled'}><b>${sessionTime(item.start)}</b><small>${label}</small></button>`;
   }).join('') || '<p class="schedule__message">На эту дату сеансов нет. Выберите другой день или услугу.</p>';
 }
@@ -165,7 +169,7 @@ async function loadSlots(keepSelection=false) {
     const data = await api(`/slots?service=${state.serviceId}&date=${state.day}`,{signal:request.signal});
     if (request.signal.aborted) return;
     state.slots = data;
-    state.slotId = data.find(item=>item.id===selection && item.status==='available')?.id || 0;
+    state.slotId = data.find(item=>item.id===selection && item.status==='available' && !item.overlaps_visit)?.id || 0;
     slotToRestore=0;
     if (slot()) state.quantity = Math.min(state.quantity,slot().available);
     if (selection && !slot() && new URLSearchParams(location.search).has('slot')) {
@@ -214,15 +218,24 @@ function review() {
   </form>`);
   formHandler(async ()=>{
     let record;
-    try { record = await api('/bookings',post({slotId:chosen.id,quantity,price:product.price})); }
+    try { record = await api('/bookings',post(bookingRequest(chosen,product,quantity))); }
     catch (error) {
       if (error.status===401) return loginForBooking(chosen.id);
       if (error.status===409) {
-        setServices(await api('/services'));
-        await loadSlots(true);
+        const offers=await api('/services');
+        const refreshed=offers.find(entry=>entry.id===product.id);
+        if (refreshed && state.poolId && state.poolId!==refreshed.pool_id) {
+          state.poolId=refreshed.pool_id || 0;
+          updateQuery('pool',String(state.poolId));
+        }
+        setServices(offers);
+        await loadSlots();
         dialog.close();
         const feedback=$('#booking-feedback');
-        feedback.textContent=error.message;
+        const moved=state.slots.find(entry=>entry.id===chosen.id);
+        const newTime=moved && moved.start!==chosen.start ? ' Новое время — '+sessionTime(moved.start)+'.' : '';
+        const newPool=refreshed && refreshed.pool_id!==product.pool_id ? ' Теперь занятие проходит в '+refreshed.pool_name+'.' : '';
+        feedback.textContent=error.message+newPool+newTime;
         feedback.focus();
         return;
       }
@@ -352,9 +365,9 @@ function renderAdminCatalog({services}) {
 }
 function renderAdminMetrics(serviceMetrics) {
   const peak=Math.max(1,...serviceMetrics.map(item=>item.visitors));
-  return `<section class="panel admin-workload"><h2>Посетители по услугам</h2><p class="muted">Статистика за всё время. Посетители считаются по подтверждённым записям.</p>
-    ${serviceMetrics.map(item=>`<div class="admin-workload__row"><strong>${escape(item.name)}</strong>
-      <meter aria-label="Посетители, ${escape(item.name)}" value="${item.visitors}" max="${peak}"></meter>
+  return `<section class="panel admin-workload"><h2>Посетители по услугам</h2><p class="muted">За всё время. В число записей входят и отменённые. Посетителей считаем только по подтверждённым записям.</p>
+    ${serviceMetrics.map(item=>`<div class="admin-workload__row"><strong>${escape(item.name)} · ${escape(item.pool_name || 'Без бассейна')}</strong>
+      <meter aria-label="Посетители, ${escape(item.name)}, ${escape(item.pool_name)}" value="${item.visitors}" max="${peak}"></meter>
       <span class="muted">Посетителей: ${item.visitors} · Записей: ${item.bookings} · Сеансов: ${item.sessions}</span></div>`).join('') || '<p class="muted">Услуг пока нет.</p>'}</section>`;
 }
 function renderRecordsView({pools}) {
@@ -368,6 +381,8 @@ function renderRecordsView({pools}) {
   </form><p class="admin-result-count" id="admin-count" role="status"></p><div class="records" id="admin-records"></div><div id="admin-record-pages"></div>`;
 }
 function renderRecordResults({bookings,count,page:current,pageSize}) {
+  adminFilters.page=current;
+  updateQuery('page',current>1?current:0);
   $('#admin-count').textContent=`Найдено записей: ${count}`;
   $('#admin-records').innerHTML=records(bookings,true);
   const pages=Math.max(1,Math.ceil(count/pageSize));

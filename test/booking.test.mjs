@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import {bookingRequest} from '../public/booking-request.js';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -139,7 +140,7 @@ test('parallel bookings cannot exceed capacity and cancellation restores the sea
   });
   await t.test('only one active booking per account and session',async ()=>{
     const cookie=accounts[0].cookie;
-    const details={slotId:otherSlot.id,quantity:1,price:service.price};
+    const details=bookingRequest(otherSlot,service);
     const attempts=await Promise.all([request('/bookings',details,cookie),request('/bookings',details,cookie)]);
     assert.deepEqual(attempts.map(item=>item.status).sort(),[201,409]);
     const booking=attempts.find(item=>item.status===201).body;
@@ -150,7 +151,7 @@ test('parallel bookings cannot exceed capacity and cancellation restores the sea
     const cookie=accounts[0].cookie;
     const nextDay = new Date(Date.parse(day)+86400000).toISOString().slice(0,10);
     const {body:[laterSlot]}=await request('/slots?date='+nextDay+'&service='+service.id,null,cookie);
-    const later=await request('/bookings',{slotId:laterSlot.id,quantity:1,price:service.price},cookie);
+    const later=await request('/bookings',bookingRequest(laterSlot,service),cookie);
     assert.equal(later.status,201);
     const {body:records}=await request('/bookings',null,cookie);
     const next=records.find(item=>item.slot_id===otherSlot.id && item.status==='confirmed');
@@ -165,16 +166,70 @@ test('parallel bookings cannot exceed capacity and cancellation restores the sea
     assert.ok(!history.includes('/account/bookings/'+next.code));
   });
   const {cookie:adminCookie}=await request('/login',{email:'admin@example.test',password:'test-admin-password'});
+  const {cookie:client}=accounts[1];
+  const customDay=poolDay(10);
+  const newSlot=async (product,time)=>{
+    const start=customDay+'T'+time;
+    const res=await request('/admin/slots',{serviceId:product.id,start,capacity:4,active:true},adminCookie);
+    assert.equal(res.status,201);
+    return {id:res.body.id,start:utc(start).slice(0,16)};
+  };
+  const reserve=(selected,product)=>request('/bookings',bookingRequest(selected,product),client);
+  const cancel=id=>request('/bookings/'+id+'/cancel',{},client);
+  await t.test('a rescheduled session requires new confirmation',async ()=>{
+    const chosen=await newSlot(coach,'07:20');
+    const result=await request('/admin/slots/'+chosen.id,{serviceId:coach.id,start:customDay+'T21:45',capacity:4,active:true},adminCookie,'PUT');
+    assert.equal(result.status,200);
+    assert.equal((await reserve(chosen,coach)).status,409);
+    assert.equal((await request('/bookings',null,client)).body.length,0);
+    assert.equal((await request('/bookings',{slotId:chosen.id,quantity:1,price:coach.price},client)).status,400);
+  });
+  await t.test('a change of venue, title, duration or address invalidates the displayed offer',async ()=>{
+    const family=services.find(s=>s.format==='family');
+    const chosen=await newSlot(family,'07:10');
+    const {name,price,image,description,duration,active,format}=family;
+    const original={name,price,image,description,duration,active,format,poolId:family.pool_id};
+    const update=body=>request('/admin/services/'+family.id,body,adminCookie,'PUT');
+    for (const change of [{poolId:coach.pool_id},{duration:75},{name:'Обновлённое занятие'}]) {
+      assert.equal((await update({...original,...change})).status,200);
+      assert.equal((await reserve(chosen,family)).status,409);
+    }
+    assert.equal((await update(original)).status,200);
+    assert.equal((await reserve(chosen,{...family,pool_address:'Другой адрес'})).status,409);
+    assert.equal((await request('/bookings',null,client)).body.length,0);
+  });
+  await t.test('concurrent overlapping sessions are exclusive per account, back-to-back visits are allowed',async ()=>{
+    const first=await newSlot(service,'06:15');
+    const second=await newSlot(services[1],'06:30');
+    const race=await Promise.all([reserve(first,service),reserve(second,services[1])]);
+    assert.deepEqual(race.map(v=>v.status).sort(),[201,409]);
+    assert.equal((await cancel(race.find(r=>r.status===201).body.id)).status,200);
+    const a=await reserve(first,service);
+    assert.equal(a.status,201);
+    assert.equal(a.body.duration,60);
+    assert.equal((await reserve(second,services[1])).status,409);
+    const preview=await request('/slots?service='+services[1].id+'&date='+customDay,null,client);
+    assert.equal(preview.body.find(s=>s.id===second.id).overlaps_visit,true);
+    const next=await newSlot(service,'07:15');
+    const b=await reserve(next,service);
+    assert.equal(b.status,201);
+    for (const id of [a.body.id,b.body.id]) assert.equal((await cancel(id)).status,200);
+  });
+  await t.test('UTF-8 password length is enforced even without browser validation',async ()=>{
+    const account={name:'Клиент',address:'Алматы, тест',email:'limit@example.test'};
+    assert.equal((await request('/register',{...account,password:'о'.repeat(37)})).status,400);
+    assert.equal((await request('/register',{...account,password:'о'.repeat(36)})).status,201);
+  });
   const closed=await request('/admin/slots',{serviceId:service.id,start:day+'T23:57',capacity:3,active:false},adminCookie);
   assert.equal(closed.status,201);
   const visibleClosed=(await request(slotsUrl,null,accounts[0].cookie)).body.find(item=>item.id===closed.body.id);
   assert.equal(visibleClosed?.status,'closed');
   const {body:[visiblePast]}=await request('/slots?date='+yesterday+'&service='+service.id,null,accounts[0].cookie);
   assert.equal(visiblePast?.status,'past');
-  for (const id of [closed.body.id,ended.id]) {
-    assert.equal((await request('/bookings',{slotId:id,quantity:1,price:service.price},accounts[0].cookie)).status,409);
+  for (const expired of [visibleClosed,visiblePast]) {
+    assert.equal((await request('/bookings',bookingRequest(expired,service),accounts[0].cookie)).status,409);
   }
-  const details = {slotId:slot.id,quantity:slot.available,price:service.price};
+  const details = bookingRequest(slot,service,slot.available);
   assert.equal((await request('/bookings',{...details,quantity:slot.capacity+1},accounts[0].cookie)).status,409);
   assert.equal((await request('/bookings',{...details,price:1},accounts[0].cookie)).status,409);
   const attempts = await Promise.all(accounts.map(account=>request('/bookings',details,account.cookie)));
@@ -187,8 +242,8 @@ test('parallel bookings cannot exceed capacity and cancellation restores the sea
   assert.equal(full.available,0);
   assert.equal(full.status,'full');
   assert.equal((await request('/bookings',{...details,quantity:1},accounts[1-winner].cookie)).status,409);
-  const client=(await request('/bookings',null,accounts[winner].cookie)).body;
-  assert.ok(client.some(item=>item.code===booking.code && item.status==='confirmed'));
+  const records=(await request('/bookings',null,accounts[winner].cookie)).body;
+  assert.ok(records.some(item=>item.code===booking.code && item.status==='confirmed'));
   assert.ok((await request('/admin?date='+day,null,adminCookie)).body.bookings.some(item=>item.code===booking.code && item.status==='confirmed'));
   const cancelUrl = '/bookings/'+booking.id+'/cancel';
   assert.equal((await request(cancelUrl,{},accounts[1-winner].cookie)).status,409);

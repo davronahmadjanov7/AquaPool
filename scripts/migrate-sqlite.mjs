@@ -25,6 +25,10 @@ try {
         columns.push('format');
         placeholders.push('legacy_service_format($'+(fields.indexOf('name')+1)+')');
       }
+      if (table==='bookings') {
+        columns.push('duration');
+        placeholders.push('(SELECT s.duration FROM slots t JOIN services s ON s.id=t.service_id WHERE t.id=$'+(fields.indexOf('slot_id')+1)+')');
+      }
       for (const row of rows) {
         const values=fields.map(field=>field==='start'?row.start+'Z':field==='active'?Boolean(row.active):row[field]);
         await tx.query('INSERT INTO '+table+' ('+columns.join(',')+') VALUES('+placeholders.join(',')+')',values);

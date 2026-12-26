@@ -92,7 +92,11 @@ export function pages(db) {
       const {next:destination,...fields}=req.body || {};
       const values={nextPath:safeNext(destination),email:typeof fields.email==='string'?fields.email.slice(0,254):'',name:typeof fields.name==='string'?fields.name.slice(0,80):'',address:typeof fields.address==='string'?fields.address.slice(0,180):''};
       const {value, error:invalid}=schemas[isRegister?'register':'login'].validate(fields);
-      if (invalid) return authView(req,res.status(400),{...values,formError:isRegister?'Проверьте имя, адрес, email и пароль от 8 символов и до 72 байт.':'Проверьте email и пароль.'});
+      if (invalid) {
+        const messages={name:'Укажите имя.',address:'Укажите адрес длиной от 5 символов.',email:'Проверьте адрес электронной почты.',password:'Пароль должен содержать не менее 8 символов и занимать до 72 байт.'};
+        const field=invalid.details[0].path[0];
+        return authView(req,res.status(400),{...values,formError:isRegister && Object.hasOwn(messages,field)?messages[field]:'Проверьте email и пароль.'});
+      }
       try {
         const user=await action(db,value);
         const token=await createSession(db,user.id,req.sessionToken);

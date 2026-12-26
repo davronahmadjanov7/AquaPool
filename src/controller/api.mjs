@@ -14,7 +14,7 @@ export function apiController(db) {
     services:async (req,res)=>res.json(await catalog.publicServices(db)),
     slots:async (req,res)=>{
       const {service,date=poolDay()}=req.validated.query;
-      res.json(await catalog.publicSlots(db,service,date));
+      res.json(await catalog.publicSlots(db,service,date,req.user.id));
     },
     me:(req,res)=>res.json({user:req.user || null,today:poolDay()}),
     register:authenticate(accounts.register,201),

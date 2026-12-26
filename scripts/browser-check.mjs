@@ -1,4 +1,5 @@
 import {chromium,firefox,webkit} from 'playwright';
+import {bookingRequest} from '../public/booking-request.js';
 import {spawn} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {createInterface} from 'node:readline';
@@ -20,6 +21,7 @@ try {
   }
   assert.ok(base,'Server failed to start');
   const today=(await (await fetch(base+'/api/me')).json()).today;
+  const services=await (await fetch(base+'/api/services')).json();
   const dateAfter=offset=>new Date(Date.parse(today)+offset*86400000).toISOString().slice(0,10);
   const day=dateAfter(1);
   const calendarDay=dateAfter(12);
@@ -106,6 +108,9 @@ try {
           await page.locator('[name=name]').fill('Анна');
           await page.locator('[name=address]').fill('Алматы, просп. Абая, 10');
           await page.locator('[name=email]').fill(email);
+          await page.locator('[name=password]').fill('о'.repeat(37));
+          await page.getByText(/Размер пароля в байтах — 74/).waitFor();
+          assert.equal(await page.locator('#password').evaluate(input=>input.checkValidity()),false);
           await page.locator('[name=password]').fill('test-user-password');
           await page.getByRole('button',{name:'Зарегистрироваться',exact:true}).click();
           await page.waitForURL(base+bookByPool);
@@ -122,6 +127,8 @@ try {
           await poolPicker.selectOption('2');
           await page.waitForURL(url=>url.searchParams.get('pool')==='2' && url.searchParams.get('date')===day);
           await page.locator('[data-slot]').first().waitFor();
+          assert.equal(await page.locator('#dates button').evaluateAll(buttons=>buttons.every(button=>
+            button.getAttribute('aria-label').startsWith(button.innerText.replace(/\s+/g,' ')))),true);
           await checkLayout(page,'product-book',name==='Chromium');
           await page.locator('#next').click();
           const chosenDate=new URL(page.url()).searchParams.get('date');
@@ -166,7 +173,7 @@ try {
           if (width===390) {
             const slots=await (await page.request.get(base+'/api/slots?service=2&date='+dateAfter(13))).json();
             const laterSlot=slots.find(slot=>slot.status==='available');
-            const later=await page.request.post(base+'/api/bookings',{data:{slotId:laterSlot.id,quantity:1,price:3500}});
+            const later=await page.request.post(base+'/api/bookings',{data:bookingRequest(laterSlot,services.find(s=>s.id===2))});
             assert.equal(later.status(),201);
             laterBooking=await later.json();
           }
@@ -315,7 +322,7 @@ try {
             const {id:closedSlot}=await ended.json();
             const slots=await (await page.request.get(base+'/api/slots?service=4&date='+day)).json();
             const open=slots.find(item=>item.status==='available');
-            const makeFull=await page.request.post(base+'/api/bookings',{data:{slotId:open.id,quantity:1,price:8500}});
+            const makeFull=await page.request.post(base+'/api/bookings',{data:bookingRequest(open,services.find(s=>s.id===4))});
             assert.equal(makeFull.status(),201);
             await page.goto(base+'/book?service=4&date='+day);
             const closedButton=page.locator('[data-slot="'+closedSlot+'"]');

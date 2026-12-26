@@ -16,6 +16,7 @@
   <% const clientApp=['book','workspace','account','ticket'].includes(page); %>
   <% if (clientApp) { %><script type="module" src="/app.js"></script><% } %>
   <% if (page === 'visit') { %><script type="module" src="/visit-weather.js"></script><% } %>
+  <% if (page === 'auth' && isRegister) { %><script type="module" src="/register.js"></script><% } %>
   <% if (page === 'home') { %><script type="module" src="/legacy-links.js"></script><% } %>
 </head>
 <body>

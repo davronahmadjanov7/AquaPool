@@ -67,10 +67,11 @@ export async function records(db,{from,to,pool=null,q='',status=null,page=1}) {
   const filtered=`FROM bookings JOIN users ON users.id=bookings.user_id ${bookingPoolSources} WHERE ${bookingPeriod}
     AND ${bookingPool} AND ($4::text IS NULL OR bookings.status=$4)
     AND ($5::text='' OR strpos(lower(translate(${searchable},'${cyrillic}','${cyrillic.toLowerCase()}')),$5)>0)`;
-  const [bookings,{count},pools]=await Promise.all([
-    db.rows(`SELECT ${bookingFields} ${filtered} ORDER BY bookings.id DESC LIMIT $6 OFFSET $7`,...params,pageSize,(page-1)*pageSize),
+  const [{count},pools]=await Promise.all([
     db.one(`SELECT COUNT(*)::integer AS count ${filtered}`,...params),
     publicPools(db)
   ]);
+  page=Math.min(page,Math.max(1,Math.ceil(count/pageSize)));
+  const bookings=await db.rows(`SELECT ${bookingFields} ${filtered} ORDER BY bookings.id DESC LIMIT $6 OFFSET $7`,...params,pageSize,(page-1)*pageSize);
   return {bookings,count,page,pageSize,pools};
 }

@@ -94,8 +94,8 @@
 <!-- BOOKINGS -->
 <g id="node4" class="node">
 <title>BOOKINGS</title>
-<polygon fill="#ffffff" stroke="none" points="714.56,-173 714.56,-506.2 888.69,-506.2 888.69,-173 714.56,-173"/>
-<polygon fill="none" stroke="#bdd0df" points="714.56,-173 714.56,-506.2 888.69,-506.2 888.69,-173 714.56,-173"/>
+<polygon fill="#ffffff" stroke="none" points="714.56,-145.4 714.56,-506.2 888.69,-506.2 888.69,-145.4 714.56,-145.4"/>
+<polygon fill="none" stroke="#bdd0df" points="714.56,-145.4 714.56,-506.2 888.69,-506.2 888.69,-145.4 714.56,-145.4"/>
 <polygon fill="#e7f2fa" stroke="none" points="715.56,-477.6 715.56,-505.2 887.69,-505.2 887.69,-477.6 715.56,-477.6"/>
 <text xml:space="preserve" text-anchor="start" x="721.56" y="-488.5" font-family="Arial" font-weight="bold" font-size="13.00" fill="#102646">bookings</text>
 <text xml:space="preserve" text-anchor="start" x="721.56" y="-460.9" font-family="Arial" font-size="13.00" fill="#102646">id </text>
@@ -124,6 +124,8 @@
 <text xml:space="preserve" text-anchor="start" x="811.62" y="-210.2" font-family="Arial" font-size="13.00" fill="#425a70">text</text>
 <text xml:space="preserve" text-anchor="start" x="721.56" y="-182.6" font-family="Arial" font-size="13.00" fill="#102646">pool_address</text>
 <text xml:space="preserve" text-anchor="start" x="811.62" y="-182.6" font-family="Arial" font-size="13.00" fill="#425a70">text</text>
+<text x="721.56" y="-155" font-family="Arial" font-size="13.00" fill="#102646">duration</text>
+<text x="811.62" y="-155" font-family="Arial" font-size="13.00" fill="#425a70">integer</text>
 </g>
 <!-- SLOTS&#45;&gt;BOOKINGS -->
 <g id="edge3" class="edge">

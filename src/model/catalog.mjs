@@ -10,17 +10,20 @@ export const publicServices = db => db.rows(offers+' WHERE services.active ORDER
 export const adminServices = db => db.rows(offers+' ORDER BY services.id');
 export const publicPools = db => db.rows('SELECT * FROM pools ORDER BY id');
 export const publicPool = (db,slug) => db.one('SELECT * FROM pools WHERE slug=$1',slug);
-export const publicSlots = (db,service,day) => db.rows(
+export const publicSlots = (db,service,day,userId=null) => db.rows(
   `WITH calendar AS (
-     SELECT slots.*,GREATEST(capacity-${booked},0) AS seats
+     SELECT slots.*,GREATEST(capacity-${booked},0) AS seats,
+       EXISTS (SELECT 1 FROM bookings b WHERE b.user_id=$5 AND b.status='confirmed'
+         AND b.start < slots.start + services.duration * interval '1 minute'
+         AND b.start + b.duration * interval '1 minute' > slots.start) AS overlaps_visit
      FROM slots INNER JOIN services ON services.id=service_id
      WHERE services.active AND service_id=$1 AND start >= $2 AND start < $3
    )
-   SELECT id,service_id,start,capacity,active,
+   SELECT id,service_id,start,capacity,active,overlaps_visit,
      CASE WHEN NOT active OR start<=$4 THEN 0 ELSE seats END AS available,
      CASE WHEN NOT active THEN 'closed' WHEN start<=$4 THEN 'past' WHEN seats=0 THEN 'full' ELSE 'available' END AS status
    FROM calendar ORDER BY start`,
-  service,...dayRange(day),now()
+  service,...dayRange(day),now(),userId
 );
 export async function adminOverview(db,day) {
   const [services,slots,bookings,stats,metrics,pools] = await Promise.all([
@@ -78,9 +81,10 @@ export async function removeSlot(db,id) {
   });
 }
 export const serviceMetrics = db => db.rows(
-  `SELECT services.id,services.name,COUNT(DISTINCT slots.id)::integer AS sessions,
+  `SELECT services.id,services.name,pools.name AS pool_name,COUNT(DISTINCT slots.id)::integer AS sessions,
    COUNT(bookings.id)::integer AS bookings,
    COALESCE(SUM(bookings.quantity) FILTER (WHERE bookings.status='confirmed'),0)::integer AS visitors
-   FROM services LEFT JOIN slots ON slots.service_id=services.id LEFT JOIN bookings ON bookings.slot_id=slots.id
-   GROUP BY services.id,services.name ORDER BY services.id`
+   FROM services LEFT JOIN pools ON pools.id=services.pool_id
+   LEFT JOIN slots ON slots.service_id=services.id LEFT JOIN bookings ON bookings.slot_id=slots.id
+   GROUP BY services.id,services.name,pools.name ORDER BY services.id`
 );
