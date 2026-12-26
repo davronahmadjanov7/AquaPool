@@ -40,7 +40,7 @@ test('demo seeding extends the schedule while preserving existing changes', asyn
   assert.ok(fresh.every(item=>item.capacity===1));
 });
 
-test('a non-demo installation has venues for admin services without example schedules',async t=>{
+test('an empty installation can enable the teaching schedule without adding accounts',async t=>{
   const db=await openDatabase({connectionString:'',path:':memory:'});
   t.after(()=>db.close());
   const options={demo:false,adminEmail:'',adminPassword:''};
@@ -49,6 +49,12 @@ test('a non-demo installation has venues for admin services without example sche
   assert.deepEqual((await db.rows('SELECT slug FROM pools ORDER BY slug')).map(pool=>pool.slug),['almaly','arena','rakhat']);
   assert.deepEqual(await db.rows('SELECT id FROM services'),[]);
   assert.deepEqual(await db.rows('SELECT id FROM slots'),[]);
+  await seed(db,{...options,demo:true});
+  await seed(db,{...options,demo:true});
+  assert.equal((await db.rows('SELECT id FROM services')).length,8);
+  assert.equal((await db.rows('SELECT id FROM slots')).length,28*31);
+  assert.deepEqual(await db.rows('SELECT id FROM users'),[]);
+  assert.deepEqual(await db.rows('SELECT id FROM bookings'),[]);
 });
 
 test('parallel bookings cannot exceed capacity and cancellation restores the seats', {timeout:45000}, async (t) => {

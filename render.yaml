@@ -22,7 +22,7 @@ services:
       - key: AQUAPOOL_TRUST_PROXY
         value: "1"
       - key: AQUAPOOL_SEED_DEMO
-        value: "false"
+        value: "true"
       - key: AQUAPOOL_ADMIN_EMAIL
         sync: false
       - key: AQUAPOOL_ADMIN_PASSWORD
